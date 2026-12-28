@@ -31,17 +31,44 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 <nav id="nav"></nav>
 <script src="storage.js"></script>
 <script>
-const TYPES=["Wartung/Inspektion","Reparatur","Verschleißteile","Umbau/Zubehör","HU","Pflege/Einlagerung","Sonstiges"];
+const TYPES=["Wartung/Inspektion","Reparatur","Verschleißteile","Umbau/Zubehör","HU","Pflege/Einlagerung","Sonstiges","Kilometerstand"];
 const ICONS={"Naked Bike":"M13 30L26 20H40L51 30M40 20L44 10H50M26 20L15 16M28 20C30 11 38 11 40 20","Chopper":"M13 30L26 27H36L51 30L38 5H31M26 27C19 25 15 19 14 9M27 26C30 18 37 18 42 13","Rennmaschine":"M13 30L28 24L51 30L46 19C52 13 44 9 38 14C32 19 22 17 9 9L28 24M41 13L47 6","Klassik":"M13 30L27 23H39L51 30L42 11H47M15 18H30C31 11 41 11 43 17M52 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0","Reiseenduro":"M13 30L26 18H40L51 30M40 18L45 9L50 2M45 9L56 14M26 18H17M4 13H17V23H4Z","Enduro":"M13 30L27 16L42 14L51 30M42 14L40 7H46M7 10L27 16M43 17L59 13M27 16L31 28H40L42 14","Tourer":"M13 30L28 24H40L51 30M40 24L46 13C54 13 58 18 56 22H44M46 13L44 3M18 16H34L40 24M4 8H17V17H4Z","Roller":"M6 28C6 15 18 15 30 18L32 30H42L46 9H52M46 9L51 30M14 14H28","Elektro":"M13 30L28 23H40L51 30M40 23L46 12H52M31 2L23 14H32L27 23","Auto":"M5 30V22L15 20L23 10H41L51 20L60 22V30M21 30H43M32 10V20M15 20H51"};
 const KINDS=Object.keys(ICONS);
 const COLORS={Blau:"#007aff",Rot:"#d70015",Grün:"#248a3d",Gelb:"#b58100",Schwarz:"#6e6e73"};
-let gallery=false,assets=null,settings=false,imp=null,dl=null,sub=false,bikes={},cur=null,gedit=null,bike={},entries={},tab="Dashboard",edit=null,filter="",db=null,ready=false,dirty=false;
+let reading=false,gallery=false,assets=null,settings=false,imp=null,dl=null,sub=false,bikes={},cur=null,gedit=null,bike={},entries={},tab="Dashboard",edit=null,filter="",db=null,ready=false,dirty=false;
 const $=id=>document.getElementById(id);
 const h=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const num=n=>Number(n||0).toLocaleString("de-DE");
 const eur=n=>Number(n||0).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
 const day=d=>d?d.split("-").reverse().join("."):"–";
 const list=()=>Object.entries(entries).filter(([,e])=>(e.vid||"main")===cur).sort((a,b)=>b[1].date.localeCompare(a[1].date)||b[1].km-a[1].km);
+const MONTHS=["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sep.","Okt.","Nov.","Dez."];
+const readings=()=>list().map(([,e])=>({date:e.date,km:e.km})).concat(bikes[cur]&&bikes[cur].kmDate&&bikes[cur].km!==""?[{date:bikes[cur].kmDate,km:Number(bikes[cur].km)}]:[]);
+// Strecke zwischen zwei Ablesungen wird nach Tagen auf die Jahre verteilt. Ein Jahr endet mit dem Stand vom 31.12.
+function yearly(){
+  const day1=d=>Date.parse(d)/864e5;
+  const p=readings().map(r=>({t:day1(r.date),km:r.km})).sort((a,b)=>a.t-b.t||a.km-b.km),out={};
+  if(p.length<2)return out;
+  const first=p[0],last=p[p.length-1];
+  const at=t=>{
+    if(t<=first.t)return first.km;
+    const hit=p.filter(x=>x.t===t);if(hit.length)return hit[hit.length-1].km;
+    const i=p.findIndex(x=>x.t>t);if(i<0)return last.km;
+    const a=p[i-1],b=p[i];return a.km+(b.km-a.km)*(t-a.t)/(b.t-a.t);
+  };
+  const estimated=t=>t>first.t&&t<last.t&&!p.some(x=>x.t===t)&&at(t)!==p[p.findIndex(x=>x.t>t)].km;
+  const month=t=>new Date(t*864e5).getUTCMonth();
+  for(let y=new Date(first.t*864e5).getUTCFullYear();y<=new Date(last.t*864e5).getUTCFullYear();y++){
+    const from=day1(`${y-1}-12-31`),to=day1(`${y}-12-31`),a=Math.max(first.t,from),b=Math.min(last.t,to);
+    if(b<=a)continue;
+    const part=[];
+    if(first.t>from+1)part.push("ab "+MONTHS[month(first.t)]);
+    if(last.t<to)part.push("bis "+MONTHS[month(last.t)]);
+    out[y]={km:Math.round(at(b)-at(a)),ca:estimated(from)||estimated(to),part:part.join(" ")};
+  }
+  return out;
+}
+const kmText=v=>v?(v.ca?"ca. ":"")+num(v.km)+" km":"–";
 const field=(id,label,val,type="text",extra="")=>`<label>${label}<input id="${id}" type="${type}" value="${h(val)}" ${extra}></label>`;
 const ERR='<div id="err" role="alert" style="color:#d70015;margin-bottom:8px"></div>';
 const fail=(text,id)=>{$("err").textContent=text;const f=id&&$(id);if(f)f.focus();$("err").scrollIntoView({block:"nearest"})};
@@ -70,14 +97,15 @@ function render(){
     let total=0;all.forEach(([,e])=>{const y=e.date.slice(0,4);years[y]=(years[y]||0)+e.cost;total+=e.cost});
     const hu=all.find(([,e])=>e.type==="HU");
     const tile=(t,x)=>`<div class="card"><div class="mute">${t}</div><div class="big">${x}</div></div>`;
-    if(!sub){const yr=String(new Date().getFullYear()),ky=all.filter(([,e])=>e.date.startsWith(yr)).map(([,e])=>e.km),before=all.filter(([,e])=>e.date<yr).map(([,e])=>e.km);
-    o+=`<button class="item" data-do="gallery" style="margin-bottom:12px">${pics(bike)[0]?`<img src="${photoUrl(pics(bike)[0])}" alt="" style="display:block;width:100%;max-height:220px;object-fit:cover;border-radius:10px">`:icon()}<div>${name(bike)}</div><div class="mute">Fotos (${pics(bike).length})</div></button><div class="grid">${tile("Kilometerstand",km===null?"–":num(km)+" km")}${tile("Letzte HU",day(hu&&hu[1].date))}${tile("Kilometer "+yr,ky.length?num(Math.max(...ky)-(before.length?Math.max(...before):Math.min(...ky)))+" km":"–")}${tile("Kosten "+yr,eur(years[yr]))}${tile("Einträge",all.length)}${tile("Kosten gesamt",eur(total))}</div><p><button data-do="details" style="width:100%">Details</button></p>`;}else 
-    o+=`<p><button class="plain" data-do="back">‹ Übersicht</button></p><div class="card"><div class="mute">Kosten pro Jahr</div>${Object.keys(years).sort().reverse().map(y=>`<div>${h(y)}: <b>${eur(years[y])}</b></div>`).join("")||"<div>Noch keine Einträge</div>"}</div><div class="card"><div class="mute">Kilometer pro Jahr</div>${(()=>{const m={};all.forEach(([,e])=>{const y=e.date.slice(0,4),r=m[y]||(m[y]=[e.km,e.km]);r[0]=Math.min(r[0],e.km);r[1]=Math.max(r[1],e.km)});let prev=null;return Object.keys(m).sort().map(y=>{const v=m[y][1]-(prev??m[y][0]);prev=m[y][1];return `<div>${h(y)}: <b>${num(v)} km</b></div>`}).reverse().join("")||"<div>Noch keine Einträge</div>"})()}</div><div class="card"><div class="mute">Kosten je Eintragstyp</div>${(()=>{const s=["var(--acc)",...["white 40%","black 40%","white 65%","black 60%","white 20%","black 20%"].map(m=>`color-mix(in srgb,var(--acc),${m})`)];const p=TYPES.map((t,i)=>[t,all.reduce((a,[,e])=>a+(e.type===t?e.cost:0),0),s[i]]).filter(x=>x[1]>0),sum=p.reduce((a,x)=>a+x[1],0);if(!sum)return "<div>Noch keine Kosten</div>";let at=0;const g=p.map(x=>{const a=at;at+=x[1]/sum*100;return `${x[2]} ${a}% ${at}%`}).join(",");return `<div role="img" aria-label="Kosten je Eintragstyp" style="width:160px;height:160px;border-radius:50%;margin:12px auto;background:conic-gradient(${g})"></div>`+p.map(x=>`<div><span style="display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:${x[2]}"></span>${h(x[0])}: <b>${eur(x[1])}</b> (${Math.round(x[1]/sum*100)} %)</div>`).join("")})()}</div>`;
+    if(!sub){const yr=String(new Date().getFullYear()),ky=yearly()[yr];
+    o+=`<button class="item" data-do="gallery" style="margin-bottom:12px">${pics(bike)[0]?`<img src="${photoUrl(pics(bike)[0])}" alt="" style="display:block;width:100%;max-height:220px;object-fit:cover;border-radius:10px">`:icon()}<div>${name(bike)}</div><div class="mute">Fotos (${pics(bike).length})</div></button><div class="grid">${tile("Kilometerstand",km===null?"–":num(km)+" km")}${tile("Letzte HU",day(hu&&hu[1].date))}${tile("Kilometer "+yr+(ky&&ky.part?` (${ky.part})`:""),kmText(ky))}${tile("Kosten "+yr,eur(years[yr]))}${tile("Einträge",all.filter(([,e])=>e.type!=="Kilometerstand").length)}${tile("Kosten gesamt",eur(total))}</div><p><button data-do="reading" style="width:100%">Stand erfassen</button></p><p><button class="plain" data-do="details" style="width:100%">Details</button></p>`;}else 
+    o+=`<p><button class="plain" data-do="back">‹ Übersicht</button></p><div class="card"><div class="mute">Kosten pro Jahr</div>${Object.keys(years).sort().reverse().map(y=>`<div>${h(y)}: <b>${eur(years[y])}</b></div>`).join("")||"<div>Noch keine Einträge</div>"}</div><div class="card"><div class="mute">Kilometer pro Jahr</div>${Object.entries(yearly()).reverse().map(([y,v])=>`<div>${h(y)}: <b>${kmText(v)}</b>${v.part?` <span class="mute">${v.part}</span>`:""}</div>`).join("")||"<div>Dafür braucht es zwei Stände mit unterschiedlichem Datum.</div>"}<div class="mute">„ca.“: über den Jahreswechsel nach Tagen verteilt. Ein Stand zum Jahresende macht den Wert genau.</div></div><div class="card"><div class="mute">Kosten je Eintragstyp</div>${(()=>{const s=["var(--acc)",...["white 40%","black 40%","white 65%","black 60%","white 20%","black 20%"].map(m=>`color-mix(in srgb,var(--acc),${m})`)];const p=TYPES.map((t,i)=>[t,all.reduce((a,[,e])=>a+(e.type===t?e.cost:0),0),s[i]]).filter(x=>x[1]>0),sum=p.reduce((a,x)=>a+x[1],0);if(!sum)return "<div>Noch keine Kosten</div>";let at=0;const g=p.map(x=>{const a=at;at+=x[1]/sum*100;return `${x[2]} ${a}% ${at}%`}).join(",");return `<div role="img" aria-label="Kosten je Eintragstyp" style="width:160px;height:160px;border-radius:50%;margin:12px auto;background:conic-gradient(${g})"></div>`+p.map(x=>`<div><span style="display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:${x[2]}"></span>${h(x[0])}: <b>${eur(x[1])}</b> (${Math.round(x[1]/sum*100)} %)</div>`).join("")})()}</div>`;
   }else if(tab==="Timeline"){
     o+=`<p class="mute">${name(bike)}</p>`;
     if(edit){
-      const e=entries[edit]||{date:new Date().toLocaleDateString("sv-SE"),type:""};
-      o+=`<div class="card">${field("title","Titel",e.title)}${field("date","Datum *",e.date,"date")}<label>Typ *<select id="type">${entries[edit]?"":'<option value="">Bitte wählen</option>'}${TYPES.map(t=>`<option ${t===e.type?"selected":""}>${t}</option>`).join("")}</select></label>${field("km","Kilometerstand *",e.km,"number",'min="0"'+(entries[edit]?"":` placeholder="Letzter Stand: ${num(all.length?Math.max(...all.map(x=>x[1].km)):bike.km)} km"`))}${field("cost","Kosten in Euro",e.cost||"","number",'min="0" step="0.01"')}${area("note","Notiz",e.note)}${ERR}<button data-do="saveEntry">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button>${entries[edit]?' <button class="plain" data-do="del">Löschen</button>':""}</div>`;
+      const e=entries[edit]||{date:new Date().toLocaleDateString("sv-SE"),type:reading?"Kilometerstand":""};
+      const isR=e.type==="Kilometerstand",hidden=(id,v)=>`<input type="hidden" id="${id}" value="${h(v)}">`;
+      o+=`<div class="card">${isR?hidden("title","")+hidden("type",e.type)+hidden("cost","")+hidden("note",e.note):field("title","Titel",e.title)}${field("date","Datum *",e.date,"date")}${isR?"":`<label>Typ *<select id="type">${entries[edit]?"":'<option value="">Bitte wählen</option>'}${TYPES.filter(t=>t!=="Kilometerstand").map(t=>`<option ${t===e.type?"selected":""}>${t}</option>`).join("")}</select></label>`}${field("km","Kilometerstand *",e.km,"number",'min="0"'+(entries[edit]?"":` placeholder="Letzter Stand: ${num(all.length?Math.max(...all.map(x=>x[1].km)):bike.km)} km"`))}${isR?"":field("cost","Kosten in Euro",e.cost||"","number",'min="0" step="0.01"')+area("note","Notiz",e.note)}${ERR}<button data-do="saveEntry">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button>${entries[edit]?' <button class="plain" data-do="del">Löschen</button>':""}</div>`;
     }else{
       o+=`<p><button data-do="new">Neuer Eintrag</button></p>${select("filter","Typ filtern",["Alle",...TYPES],filter||"Alle")}`;
       o+=all.filter(([,e])=>!filter||e.type===filter).map(([id,e])=>`<button class="item" data-id="${h(id)}"><b>${h(e.title||e.type)}</b>${e.title?` <span class="mute" style="margin-left:8px">${h(e.type)}</span>`:""}<div class="mute">${h(day(e.date))} · ${num(e.km)} km · ${eur(e.cost)}</div><div>${h(e.note)}</div></button>`).join("")||'<div class="card">Keine Einträge.</div>';
@@ -87,12 +115,12 @@ function render(){
     o+='<div class="grid">'+Object.entries(bikes).map(([id,x])=>{bike=x;return `<div><button class="item" style="margin:0;width:100%;--acc:${COLORS[x.color]||COLORS.Blau}" data-veh="${h(id)}">${pics(x)[0]?`<img src="${photoUrl(pics(x)[0])}" alt="" style="display:block;width:100%;max-width:150px;aspect-ratio:64/40;object-fit:cover;border-radius:8px">`:icon()}<div><b>${name(x)}</b>${x.year?` (${h(x.year)})`:""}</div><div class="mute">${h(x.kind)}${id===sel?" · ausgewählt":""}</div></button><button class="plain" data-editveh="${h(id)}">Bearbeiten</button></div>`}).join("")+'</div><p><button data-do="add">Fahrzeug hinzufügen</button></p>';
   }else{
     bike=bikes[gedit]||{};
-    o+=`<div class="card">${icon()}${field("brand","Marke *",bike.brand)}${field("model","Modell *",bike.model)}${field("year","Baujahr",bike.year,"number")}${field("km","Kilometerstand *",bike.km,"number",'min="0"')}${select("kind","Fahrzeugtyp",KINDS,bike.kind)}${select("color","Farbe",Object.keys(COLORS),bike.color)}${field("ccm","Hubraum (cm³)",bike.ccm,"number")}${field("power","Leistung (kW)",bike.power,"number")}${field("plate","Kennzeichen",bike.plate)}${field("tires","Reifengrößen",bike.tires)}${area("special","Besonderheiten",bike.special)}${area("story","Geschichte",bike.story)}${ERR}<button data-do="saveBike">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button>${bikes[gedit]?' <button class="plain" style="color:#d70015" data-do="delbike">Fahrzeug löschen</button>':""}</div>`;
+    o+=`<div class="card">${icon()}${field("brand","Marke *",bike.brand)}${field("model","Modell *",bike.model)}${field("year","Baujahr",bike.year,"number")}${field("km","Kilometerstand *",bike.km,"number",'min="0"')}${field("kmDate","Stand vom *",bikes[gedit]?bike.kmDate:new Date().toLocaleDateString("sv-SE"),"date")}${select("kind","Fahrzeugtyp",KINDS,bike.kind)}${select("color","Farbe",Object.keys(COLORS),bike.color)}${field("ccm","Hubraum (cm³)",bike.ccm,"number")}${field("power","Leistung (kW)",bike.power,"number")}${field("plate","Kennzeichen",bike.plate)}${field("tires","Reifengrößen",bike.tires)}${area("special","Besonderheiten",bike.special)}${area("story","Geschichte",bike.story)}${ERR}<button data-do="saveBike">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button>${bikes[gedit]?' <button class="plain" style="color:#d70015" data-do="delbike">Fahrzeug löschen</button>':""}</div>`;
   }
   v.innerHTML=o;
 }
 const label=b=>[b.brand,b.model].filter(Boolean).join(" ");
-const BIKE=["brand","model","year","km","kind","color","ccm","power","plate","tires","special","story"];
+const BIKE=["brand","model","year","km","kmDate","kind","color","ccm","power","plate","tires","special","story"];
 function settingsView(){
   let o='<p><button class="plain" data-do="closeset">‹ Zurück</button></p><div class="card"><div class="mute">Daten exportieren (JSON)</div>';
   o+=Object.entries(bikes).map(([id,x])=>`<div>${h(label(x))} <button class="plain" data-export="${h(id)}">Exportieren</button></div>`).join("")||"<div>Noch kein Fahrzeug</div>";
@@ -216,8 +244,9 @@ document.addEventListener("click",ev=>{
   else if(d.editveh)cur=gedit=d.editveh;
   else if(d.do==="add")gedit="v"+Date.now();
   else if(d.do==="first"){tab="Garage";gedit="v"+Date.now()}
-  else if(d.id)edit=d.id;
-  else if(d.do==="new")edit="e"+Date.now();
+  else if(d.id){edit=d.id;reading=false}
+  else if(d.do==="reading"){tab="Timeline";sub=false;reading=true;edit="e"+Date.now()}
+  else if(d.do==="new"){reading=false;edit="e"+Date.now()}
   else if(d.do==="settings"){gallery=false;settings=true;edit=gedit=imp=null}
   else if(d.do==="closeset"){settings=false;imp=null}
   else if(d.do==="gallery")gallery=true;
@@ -243,17 +272,19 @@ document.addEventListener("click",ev=>{
   }else if(d.do==="saveEntry"){
     const missing=["date","type","km"].find(i=>val(i)==="");
     if(missing){fail("Bitte Datum, Typ und Kilometerstand ausfüllen.",missing);return}
-    const day0=val("date"),k=Number(val("km")),others=list().filter(([i])=>i!==edit).map(x=>x[1]),isNew=!entries[edit];
+    const day0=val("date"),k=Number(val("km")),others=list().filter(([i])=>i!==edit).map(x=>x[1]).concat(bikes[cur].kmDate?[{date:bikes[cur].kmDate,km:Number(bikes[cur].km)}]:[]),isNew=!entries[edit];
     const low=Math.max(0,...others.filter(x=>x.date<day0||(isNew&&x.date===day0)).map(x=>x.km)),later=others.filter(x=>x.date>day0).map(x=>x.km);
     if(k<low){fail(`Zum ${day(day0)} sind mindestens ${num(low)} km nötig.`,"km");return}
-    if(later.length&&k>Math.min(...later)){fail(`Ein späterer Eintrag hat ${num(Math.min(...later))} km. Höher darf der Stand am ${day(day0)} nicht sein.`,"km");return}
+    if(later.length&&k>Math.min(...later)){fail(`Ein späterer Stand hat ${num(Math.min(...later))} km. Höher darf der Stand am ${day(day0)} nicht sein.`,"km");return}
     const id=edit,e={vid:cur,date:val("date"),type:val("type"),km:Number(val("km")),cost:Number(val("cost")),note:val("note"),title:val("title")};
     entries[id]=e;edit=null;write(()=>db.doc("entries/"+id).set(e));
   }else if(d.do==="saveBike"){
-    const missing=["brand","model","km"].find(i=>val(i)==="");
-    if(missing){fail("Bitte Marke, Modell und Kilometerstand ausfüllen.",missing);return}
+    const missing=["brand","model","km","kmDate"].find(i=>val(i)==="");
+    if(missing){fail("Bitte Marke, Modell, Kilometerstand und Datum ausfüllen.",missing);return}
+    const k=Number(val("km")),at=val("kmDate"),mine=Object.values(entries).filter(e=>(e.vid||"main")===gedit);
+    if(mine.some(e=>(e.date<at&&e.km>k)||(e.date>at&&e.km<k))){fail(`${num(k)} km am ${day(at)} passt nicht zu den Einträgen in der Timeline.`,"km");return}
     const id=gedit,x={};
-    ["brand","model","year","km","kind","color","ccm","power","plate","tires","special","story"].forEach(k=>x[k]=val(k));
+    ["brand","model","year","km","kmDate","kind","color","ccm","power","plate","tires","special","story"].forEach(k=>x[k]=val(k));
     if(bikes[id]?.photos)x.photos=bikes[id].photos;bikes[id]=x;cur=id;gedit=null;write(()=>db.doc("bike/"+id).set(x));
   }else return;
   render();
