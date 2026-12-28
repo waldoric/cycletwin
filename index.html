@@ -25,6 +25,12 @@ button.plain{background:none;color:var(--acc)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav button{flex:1;background:none;color:var(--mute);border-radius:0;padding:14px 0}
 nav button[aria-current]{color:var(--acc);font-weight:700}
+.year{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:var(--bg);color:var(--acc);font-size:26px;line-height:1.2;margin:20px 0 8px;padding:8px 0;border-bottom:2px solid var(--acc)}
+.row{display:flex;gap:12px;width:100%;text-align:left;background:none;color:var(--text);padding:0 0 10px;position:relative;border-radius:0}
+.row::before{content:"";position:absolute;left:17px;top:0;bottom:0;width:2px;background:var(--line)}
+.ic{position:relative;flex:none;width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;margin-top:8px}
+.dot{position:relative;flex:none;width:10px;height:10px;margin:8px 13px 0;border-radius:50%;background:var(--mute)}
+.body{flex:1;min-width:0;overflow-wrap:anywhere;background:var(--card);border-radius:14px;padding:10px 14px}.body>span{display:block}.body .top{display:flex;justify-content:space-between;gap:12px}.cost{white-space:nowrap}.note{display:block;font-size:13px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -34,6 +40,7 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 <script>
 const TYPES=["Wartung/Inspektion","Reparatur","Verschleißteile","Umbau/Zubehör","HU","Pflege/Einlagerung","Sonstiges","Kilometerstand"];
 const ICONS={"Naked Bike":"M13 30L26 20H40L51 30M40 20L44 10H50M26 20L15 16M28 20C30 11 38 11 40 20","Chopper":"M13 30L26 27H36L51 30L38 5H31M26 27C19 25 15 19 14 9M27 26C30 18 37 18 42 13","Rennmaschine":"M13 30L28 24L51 30L46 19C52 13 44 9 38 14C32 19 22 17 9 9L28 24M41 13L47 6","Klassik":"M13 30L27 23H39L51 30L42 11H47M15 18H30C31 11 41 11 43 17M52 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0","Reiseenduro":"M13 30L26 18H40L51 30M40 18L45 9L50 2M45 9L56 14M26 18H17M4 13H17V23H4Z","Enduro":"M13 30L27 16L42 14L51 30M42 14L40 7H46M7 10L27 16M43 17L59 13M27 16L31 28H40L42 14","Tourer":"M13 30L28 24H40L51 30M40 24L46 13C54 13 58 18 56 22H44M46 13L44 3M18 16H34L40 24M4 8H17V17H4Z","Roller":"M6 28C6 15 18 15 30 18L32 30H42L46 9H52M46 9L51 30M14 14H28","Elektro":"M13 30L28 23H40L51 30M40 23L46 12H52M31 2L23 14H32L27 23","Auto":"M5 30V22L15 20L23 10H41L51 20L60 22V30M21 30H43M32 10V20M15 20H51"};
+const TYPE_ICONS={"Wartung/Inspektion":"M12 3C8 9 6 12 6 15a6 6 0 0 0 12 0c0-3-2-6-6-12Z","Reparatur":"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z","Verschleißteile":"M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0","Umbau/Zubehör":"M12 5v14M5 12h14","HU":"M5 12l5 5L20 7","Pflege/Einlagerung":"M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z","Sonstiges":"M6 12h.01M12 12h.01M18 12h.01"};
 const KINDS=Object.keys(ICONS);
 const COLORS={Blau:"#007aff",Rot:"#d70015",Grün:"#248a3d",Gelb:"#b58100",Schwarz:"#6e6e73"};
 let reading=false,gallery=false,assets=null,settings=false,imp=null,dl=null,sub=false,bikes={},cur=null,gedit=null,bike={},entries={},tab="Dashboard",edit=null,filter="",db=null,ready=false,dirty=false;
@@ -69,6 +76,7 @@ function yearly(){
   }
   return out;
 }
+const dayMonth=d=>Number(d.slice(8))+". "+MONTHS[Number(d.slice(5,7))-1];
 const today=()=>new Date().toLocaleDateString("sv-SE");
 const lastHu=()=>list().find(([,e])=>e.type==="HU"&&e.date<=today())?.[1];
 // StVZO Anlage VIII Nr. 2.1 und 2.3, private Nutzung: alle 24 Monate, beim Auto die erste HU nach 36 Monaten.
@@ -98,6 +106,12 @@ const area=(id,label,val)=>`<label>${label}<textarea id="${id}" rows="3">${h(val
 function icon(){
   const k=ICONS[bike.kind]?bike.kind:KINDS[0],r=k==="Roller"?6:8;
   return `<svg viewBox="0 0 64 40" width="100%" style="max-width:150px" role="img" aria-label="${k}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="30" r="${r}"/><circle cx="51" cy="30" r="${r}"/><path d="${ICONS[k]}"/></svg>`;
+}
+// Das Jahr steht in der Überschrift, die Zeile nennt nur Tag und Monat. Reine Kilometerstände bleiben schmal.
+function timelineRow(id,e){
+  const note=e.note?`<span class="note">${h(e.note)}</span>`:"";
+  if(e.type==="Kilometerstand")return `<button class="row" data-id="${h(id)}"><span class="dot"></span><span><span class="mute">${h(dayMonth(e.date))} · Stand ${num(e.km)} km</span>${note}</span></button>`;
+  return `<button class="row" data-id="${h(id)}"><span class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${TYPE_ICONS[e.type]||TYPE_ICONS.Sonstiges}"/></svg></span><span class="body"><span class="top"><b>${h(e.title||e.type)}</b>${e.cost?`<b class="cost">${eur(e.cost)}</b>`:""}</span><span class="mute">${h(dayMonth(e.date))} · ${num(e.km)} km${e.title?" · "+h(e.type):""}</span>${note}</span></button>`;
 }
 function render(){
   if(!bikes[cur])cur=Object.keys(bikes)[0]||null;
@@ -129,7 +143,11 @@ function render(){
       o+=`<div class="card">${isR?hidden("title","")+hidden("type",e.type)+hidden("cost","")+hidden("note",e.note):field("title","Titel",e.title)}${field("date","Datum *",e.date,"date")}${isR?"":`<label>Typ *<select id="type">${entries[edit]?"":'<option value="">Bitte wählen</option>'}${TYPES.filter(t=>t!=="Kilometerstand").map(t=>`<option ${t===e.type?"selected":""}>${t}</option>`).join("")}</select></label>`}${field("km","Kilometerstand *",e.km,"number",'min="0"'+(entries[edit]?"":` placeholder="Letzter Stand: ${num(all.length?Math.max(...all.map(x=>x[1].km)):bike.km)} km"`))}${isR?"":field("cost","Kosten in Euro",e.cost||"","number",'min="0" step="0.01"')+area("note","Notiz",e.note)}${ERR}<button data-do="saveEntry">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button>${entries[edit]?' <button class="plain" data-do="del">Löschen</button>':""}</div>`;
     }else{
       o+=`<p><button data-do="new">Neuer Eintrag</button></p>${select("filter","Typ filtern",["Alle",...TYPES],filter||"Alle")}`;
-      o+=all.filter(([,e])=>!filter||e.type===filter).map(([id,e])=>`<button class="item" data-id="${h(id)}"><b>${h(e.title||e.type)}</b>${e.title?` <span class="mute" style="margin-left:8px">${h(e.type)}</span>`:""}<div class="mute">${h(day(e.date))} · ${num(e.km)} km · ${eur(e.cost)}</div><div>${h(e.note)}</div></button>`).join("")||'<div class="card">Keine Einträge.</div>';
+      let year="";
+      o+=all.filter(([,e])=>!filter||e.type===filter).map(([id,e])=>{
+        const y=e.date.slice(0,4),head=y===year?"":`<h2 class="year">${h(y)}</h2>`;year=y;
+        return head+timelineRow(id,e);
+      }).join("")||'<div class="card">Keine Einträge.</div>';
     }
   }else if(!gedit){
     const sel=cur;
