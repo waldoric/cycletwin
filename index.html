@@ -22,7 +22,7 @@ button{font:inherit;border:0;border-radius:10px;padding:10px 16px;background:var
 button.plain{background:none;color:var(--acc)}
 .item{display:block;width:100%;text-align:left;background:var(--card);color:var(--text);margin-bottom:8px;border-radius:14px}
 .badge{display:inline-block;border-radius:8px;padding:2px 8px;font-size:13px;font-weight:700}.badge.soon{background:#fc0;color:#1c1c1e}.badge.late{background:#d70015;color:#fff}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav{position:fixed;z-index:3;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav button{flex:1;background:none;color:var(--mute);border-radius:0;padding:14px 0}
 nav button[aria-current]{color:var(--acc);font-weight:700}
 .year{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:var(--bg);color:var(--acc);font-size:26px;line-height:1.2;margin:20px 0 8px;padding:8px 0;border-bottom:2px solid var(--acc)}
@@ -36,7 +36,7 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 <body>
 <main><div id="msg" class="mute" role="status">Lade …</div><div id="view"></div></main>
 <nav id="nav"></nav>
-<script src="storage.js"></script>
+<script src="storage.js?v=2"></script>
 <script>
 const TYPES=["Wartung/Inspektion","Reparatur","Verschleißteile","Umbau/Zubehör","HU","Pflege/Einlagerung","Sonstiges","Kilometerstand"];
 const ICONS={"Naked Bike":"M13 30L26 20H40L51 30M40 20L44 10H50M26 20L15 16M28 20C30 11 38 11 40 20","Chopper":"M13 30L26 27H36L51 30L38 5H31M26 27C19 25 15 19 14 9M27 26C30 18 37 18 42 13","Rennmaschine":"M13 30L28 24L51 30L46 19C52 13 44 9 38 14C32 19 22 17 9 9L28 24M41 13L47 6","Klassik":"M13 30L27 23H39L51 30L42 11H47M15 18H30C31 11 41 11 43 17M52 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0","Reiseenduro":"M13 30L26 18H40L51 30M40 18L45 9L50 2M45 9L56 14M26 18H17M4 13H17V23H4Z","Enduro":"M13 30L27 16L42 14L51 30M42 14L40 7H46M7 10L27 16M43 17L59 13M27 16L31 28H40L42 14","Tourer":"M13 30L28 24H40L51 30M40 24L46 13C54 13 58 18 56 22H44M46 13L44 3M18 16H34L40 24M4 8H17V17H4Z","Roller":"M6 28C6 15 18 15 30 18L32 30H42L46 9H52M46 9L51 30M14 14H28","Elektro":"M13 30L28 23H40L51 30M40 23L46 12H52M31 2L23 14H32L27 23","Auto":"M5 30V22L15 20L23 10H41L51 20L60 22V30M21 30H43M32 10V20M15 20H51"};
@@ -48,6 +48,13 @@ const $=id=>document.getElementById(id);
 const h=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const num=n=>Number(n||0).toLocaleString("de-DE");
 const eur=n=>Number(n||0).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
+// Deutsche Schreibweise: Punkt trennt Tausender, Komma die Cent. NaN bei allem, was nicht eindeutig ist.
+const readKm=s=>{s=s.replace(/\s/g,"");return /^(\d{1,3}(\.\d{3})+|\d+)$/.test(s)&&s.replace(/\./g,"").length<9?Number(s.replace(/\./g,"")):NaN};
+const readEur=s=>{
+  s=s.replace(/[\s€]/g,"");if(!s)return 0;
+  const n=/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(s)?Number(s.replace(/\./g,"").replace(",",".")):/^\d+\.\d{1,2}$/.test(s)?Number(s):NaN;
+  return n<1e9?n:NaN;
+};
 const day=d=>d?d.split("-").reverse().join("."):"–";
 const list=()=>Object.entries(entries).filter(([,e])=>(e.vid||"main")===cur).sort((a,b)=>b[1].date.localeCompare(a[1].date)||b[1].km-a[1].km);
 const MONTHS=["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sep.","Okt.","Nov.","Dez."];
@@ -159,7 +166,7 @@ function render(){
     if(edit){
       const e=entries[edit]||{date:new Date().toLocaleDateString("sv-SE"),type:reading?"Kilometerstand":""};
       const isR=e.type==="Kilometerstand",hidden=(id,v)=>`<input type="hidden" id="${id}" value="${h(v)}">`;
-      o+=`<div class="card">${isR?hidden("title","")+hidden("type",e.type)+hidden("cost","")+hidden("note",e.note):field("title","Titel",e.title)}${field("date","Datum *",e.date,"date")}${isR?"":`<label>Typ *<select id="type">${entries[edit]?"":'<option value="">Bitte wählen</option>'}${TYPES.filter(t=>t!=="Kilometerstand").map(t=>`<option ${t===e.type?"selected":""}>${t}</option>`).join("")}</select></label>`}${field("km","Kilometerstand *",e.km,"number",'min="0"'+(entries[edit]||!all.length?"":` placeholder="Letzter Stand: ${num(Math.max(...all.map(x=>x[1].km)))} km"`))}${isR?"":field("cost","Kosten in Euro",e.cost||"","number",'min="0" step="0.01"')+area("note","Notiz",e.note)}${ERR}<button data-do="saveEntry">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button>${entries[edit]?' <button class="plain" data-do="del">Löschen</button>':""}</div>`;
+      o+=`<div class="card">${isR?hidden("title","")+hidden("type",e.type)+hidden("cost","")+hidden("note",e.note):field("title","Titel",e.title)}${field("date","Datum *",e.date,"date")}${isR?"":`<label>Typ *<select id="type">${entries[edit]?"":'<option value="">Bitte wählen</option>'}${TYPES.filter(t=>t!=="Kilometerstand").map(t=>`<option ${t===e.type?"selected":""}>${t}</option>`).join("")}</select></label>`}${field("km","Kilometerstand *",String(e.km??"").replace(".",","),"text",'inputmode="numeric" autocomplete="off"'+(entries[edit]||!all.length?"":` placeholder="Letzter Stand: ${num(Math.max(...all.map(x=>x[1].km)))} km"`))}${isR?"":field("cost","Kosten in Euro",e.cost?String(Number.isInteger(e.cost)?e.cost:e.cost.toFixed(2)).replace(".",","):"","text",'inputmode="decimal" autocomplete="off"')+area("note","Notiz",e.note)}${ERR}<button data-do="saveEntry">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button>${entries[edit]?' <button class="plain" data-do="del">Löschen</button>':""}</div>`;
     }else{
       o+=`<p><button data-do="new">Neuer Eintrag</button></p>${select("filter","Typ filtern",["Alle",...TYPES],filter||"Alle")}`;
       let year="";
@@ -191,7 +198,7 @@ function settingsView(){
     const n=Object.values(entries).filter(e=>(e.vid||"main")===imp.match).length;
     o+=`<p>Dieses Fahrzeug gibt es schon. „Ersetzen“ überschreibt seine Stammdaten und ${n} vorhandene Einträge.</p><button data-do="impReplace">Ersetzen</button> <button data-do="impCopy">Als Kopie anlegen</button>`;
   }else o+='<button data-do="impNew">Importieren</button>';
-  return o+' <button class="plain" data-do="impCancel">Abbrechen</button></div>';
+  return o+' <button class="plain" data-do="impCancel">Abbrechen</button>'+ERR+'</div>';
 }
 let busy=false;
 const shrink=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const f=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*f);c.height=Math.round(i.height*f);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.85))};i.onerror=no;i.src=src});
@@ -248,13 +255,12 @@ async function applyImport(mode){
   const gone=old.filter(i=>!fresh[i]);
   const stale=mode==="impReplace"&&added.length?pics(bikes[id]):[];
   if(added.length)x.photos=added;else if(mode==="impReplace"&&bikes[id]?.photos)x.photos=bikes[id].photos;
+  if(!await write(()=>db.batch([["bike/"+id,x],...Object.entries(fresh).map(([i,e])=>["entries/"+i,e]),...gone.map(i=>["entries/"+i,null])]),"Import fehlgeschlagen. Es wurde nichts geändert.")){
+    for(const a of added)assets.delete(a).catch(()=>{});
+    return;
+  }
   bikes[id]=x;cur=id;Object.assign(entries,fresh);gone.forEach(i=>delete entries[i]);imp=null;
-  write(async()=>{
-    await db.doc("bike/"+id).set(x);
-    for(const [i,e] of Object.entries(fresh))await db.doc("entries/"+i).set(e);
-    for(const i of gone)await db.doc("entries/"+i).delete();
-    for(const a of stale)await assets.delete(a);
-  });
+  for(const a of stale)assets.delete(a).catch(()=>{});
   render();
 }
 document.addEventListener("change",async ev=>{
@@ -267,17 +273,19 @@ document.addEventListener("change",async ev=>{
 });
 const pics=b=>(b&&Array.isArray(b.photos)?b.photos:[]).filter(i=>/^[\w-]+$/.test(i));
 function galleryView(){
-  let o=`<p><button class="plain" data-do="closegal">‹ Zurück</button></p><div class="card"><b>${h(label(bike))}</b>`;
+  let o=`<p><button class="plain" data-do="closegal">‹ Zurück</button></p><div class="card"><b>${h(label(bike))}</b>${ERR}`;
   o+=assets?'<label>Fotos hinzufügen<input type="file" id="photos" accept="image/*" multiple></label></div>':'<div class="mute">Hochladen ist in dieser Ansicht nicht verfügbar.</div></div>';
   return o+(pics(bike).map(i=>`<div class="card"><img src="${photoUrl(i)}" alt="Foto" style="display:block;width:100%;border-radius:8px"><button class="plain" style="color:#d70015" data-photo="${i}">Löschen</button></div>`).join("")||'<div class="card">Noch keine Fotos.</div>');
 }
 async function savePics(id,list){
-  bikes[id]={...bikes[id],photos:list};const x=bikes[id];
-  await write(()=>db.doc("bike/"+id).set(x));
+  const x={...bikes[id],photos:list},ok=await write(()=>db.doc("bike/"+id).set(x),"Sichern fehlgeschlagen. Die Fotos sind unverändert.");
+  if(ok)bikes[id]=x;
+  return ok;
 }
 async function removePhoto(a){
-  const id=cur;await savePics(id,pics(bikes[id]).filter(i=>i!==a));
+  const id=cur;if(!await savePics(id,pics(bikes[id]).filter(i=>i!==a)))return false;
   if(assets)assets.delete(a).catch(()=>{});
+  return true;
 }
 document.addEventListener("change",async ev=>{
   if(ev.target.id!=="photos"||!ready||!assets)return;
@@ -285,21 +293,26 @@ document.addEventListener("change",async ev=>{
   let failed=0;
   for(const [n,f] of files.entries()){
     $("msg").textContent=`Lade Foto ${n+1} von ${files.length} …`;
-    try{const r=await assets.upload(f);if(!bikes[id])break;await savePics(id,[...pics(bikes[id]),r.id])}catch(e){failed++}
+    try{const r=await assets.upload(f);if(!bikes[id])break;if(!await savePics(id,[...pics(bikes[id]),r.id])){failed++;assets.delete(r.id).catch(()=>{})}}catch(e){failed++}
   }
-  if(failed)$("msg").textContent=`${failed} Foto(s) konnten nicht hochgeladen werden.`;
   render();
+  if(failed){$("msg").textContent="";const t=`${failed} Foto(s) konnten nicht hochgeladen werden.`;if($("err"))fail(t);else $("msg").textContent=t}
 });
-async function write(fn){
-  if(!db)return;
-  $("msg").textContent="Sichert …";
-  try{await fn();$("msg").textContent="Gesichert."}catch(e){$("msg").textContent="Sichern fehlgeschlagen."}
+// Erst sichern, dann anzeigen: Schlägt es fehl, bleiben Liste und Formular unverändert, und der Fehler steht rot in der Ansicht.
+let saving=false;
+async function write(fn,error){
+  if(!db)return true;
+  saving=true;$("msg").textContent="Sichert …";
+  try{await fn();$("msg").textContent="Gesichert.";return true}
+  catch(e){$("msg").textContent=$("err")?"":error;if($("err"))fail(error);return false}
+  finally{saving=false}
 }
+const KEPT="Sichern fehlgeschlagen. Deine Eingaben stehen noch hier, bitte versuche es noch einmal.",UNDELETED="Löschen fehlgeschlagen. Es wurde nichts gelöscht.";
 document.addEventListener("input",e=>{
   if(e.target.id==="filter"){filter=e.target.value==="Alle"?"":e.target.value;render()}else dirty=true;
 });
-document.addEventListener("click",ev=>{
-  const b=ev.target.closest("button");if(!b)return;
+document.addEventListener("click",async ev=>{
+  const b=ev.target.closest("button");if(!b||saving)return;
   const d=b.dataset,val=id=>$(id).value.trim();
   if((d.tab||d.do==="settings")&&dirty&&(edit||gedit)&&!confirm("Ungesicherte Eingaben verwerfen?"))return;
   if(d.tab){gallery=false;settings=false;imp=null;sub=false;tab=d.tab;edit=gedit=null}
@@ -320,34 +333,40 @@ document.addEventListener("click",ev=>{
   else if(!ready){$("msg").textContent="Daten werden noch geladen.";return}
   else if(d.export){exportBike(d.export);return}
   else if(d.do==="impCancel")imp=null;
-  else if(d.do==="impNew"||d.do==="impCopy"||d.do==="impReplace")applyImport(d.do);
+  else if(d.do==="impNew"||d.do==="impCopy"||d.do==="impReplace"){applyImport(d.do);return}
   else if(d.photo){
     if(!d.sure){d.sure=1;b.textContent="Wirklich löschen?";return}
-    removePhoto(d.photo);
+    if(!await removePhoto(d.photo))return;
   }else if(d.do==="delbike"){
     const id=gedit,ids=Object.keys(entries).filter(i=>(entries[i].vid||"main")===id);
     if(!d.sure){d.sure=1;b.textContent="Wirklich löschen? Einträge in der Timeline, die mit gelöscht werden: "+ids.length;return}
-    const old=pics(bikes[id]);ids.forEach(i=>delete entries[i]);delete bikes[id];cur=gedit=null;
-    write(async()=>{await db.doc("bike/"+id).delete();for(const i of ids)await db.doc("entries/"+i).delete();if(assets)for(const a of old)await assets.delete(a)});
+    const old=pics(bikes[id]);
+    if(!await write(()=>db.batch([["bike/"+id,null],...ids.map(i=>["entries/"+i,null])]),UNDELETED))return;
+    ids.forEach(i=>delete entries[i]);delete bikes[id];cur=gedit=null;
+    if(assets)for(const a of old)assets.delete(a).catch(()=>{});
   }else if(d.do==="del"){
     if(!d.sure){d.sure=1;b.textContent="Wirklich löschen?";return}
-    const id=edit;delete entries[id];edit=null;write(()=>db.doc("entries/"+id).delete());
+    const id=edit;if(!await write(()=>db.doc("entries/"+id).delete(),UNDELETED))return;
+    delete entries[id];edit=null;
   }else if(d.do==="saveEntry"){
     const missing=["date","type","km"].find(i=>val(i)==="");
     if(missing){fail("Bitte Datum, Typ und Kilometerstand ausfüllen.",missing);return}
-    const day0=val("date"),k=Number(val("km")),others=list().filter(([i])=>i!==edit).map(x=>x[1]),isNew=!entries[edit];
+    const day0=val("date"),k=readKm(val("km")),cost=readEur(val("cost")),others=list().filter(([i])=>i!==edit).map(x=>x[1]),isNew=!entries[edit];
     const low=Math.max(0,...others.filter(x=>x.date<day0||(isNew&&x.date===day0)).map(x=>x.km)),later=others.filter(x=>x.date>day0).map(x=>x.km);
+    if(isNaN(k)){fail("Bitte den Kilometerstand als ganze Zahl eingeben, zum Beispiel 12.500.","km");return}
+    if(isNaN(cost)){fail("Bitte die Kosten als Betrag eingeben, zum Beispiel 1.200,50.","cost");return}
     if(k<low){fail(`Zum ${day(day0)} sind mindestens ${num(low)} km nötig.`,"km");return}
     if(later.length&&k>Math.min(...later)){fail(`Ein späterer Stand hat ${num(Math.min(...later))} km. Höher darf der Stand am ${day(day0)} nicht sein.`,"km");return}
-    const id=edit,e={vid:cur,date:val("date"),type:val("type"),km:Number(val("km")),cost:Number(val("cost")),note:val("note"),title:val("title")};
-    entries[id]=e;edit=null;write(()=>db.doc("entries/"+id).set(e));
+    const id=edit,e={vid:cur,date:val("date"),type:val("type"),km:k,cost,note:val("note"),title:val("title")};
+    if(!await write(()=>db.doc("entries/"+id).set(e),KEPT))return;
+    entries[id]=e;edit=null;
   }else if(d.do==="saveBike"){
     const missing=["brand","model","kind"].find(i=>val(i)==="");
     if(missing){fail("Bitte Marke, Modell und Fahrzeugtyp ausfüllen.",missing);return}
-    tab=bikes[gedit]?from:"Dashboard";
     const id=gedit,x={color:"Blau",...bikes[id]};
     BIKE.forEach(k=>{if($(k))x[k]=val(k)});
-    bikes[id]=x;cur=id;gedit=null;write(()=>db.doc("bike/"+id).set(x));
+    if(!await write(()=>db.doc("bike/"+id).set(x),KEPT))return;
+    tab=bikes[id]?from:"Dashboard";bikes[id]=x;cur=id;gedit=null;
   }else return;
   render();
 });
