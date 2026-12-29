@@ -43,7 +43,7 @@ const ICONS={"Naked Bike":"M13 30L26 20H40L51 30M40 20L44 10H50M26 20L15 16M28 2
 const TYPE_ICONS={"Wartung/Inspektion":"M12 3C8 9 6 12 6 15a6 6 0 0 0 12 0c0-3-2-6-6-12Z","Reparatur":"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z","Verschleißteile":"M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0","Umbau/Zubehör":"M12 5v14M5 12h14","HU":"M5 12l5 5L20 7","Pflege/Einlagerung":"M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z","Sonstiges":"M6 12h.01M12 12h.01M18 12h.01"};
 const KINDS=Object.keys(ICONS);
 const COLORS={Blau:"#007aff",Rot:"#d70015",Grün:"#248a3d",Gelb:"#b58100",Schwarz:"#6e6e73"};
-let reading=false,gallery=false,assets=null,settings=false,imp=null,dl=null,sub=false,bikes={},cur=null,gedit=null,bike={},entries={},tab="Dashboard",edit=null,filter="",db=null,ready=false,dirty=false;
+let reading=false,gallery=false,assets=null,settings=false,imp=null,dl=null,sub=false,bikes={},cur=null,gedit=null,from="Garage",bike={},entries={},tab="Dashboard",edit=null,filter="",db=null,ready=false,dirty=false;
 const $=id=>document.getElementById(id);
 const h=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const num=n=>Number(n||0).toLocaleString("de-DE");
@@ -51,7 +51,26 @@ const eur=n=>Number(n||0).toLocaleString("de-DE",{style:"currency",currency:"EUR
 const day=d=>d?d.split("-").reverse().join("."):"–";
 const list=()=>Object.entries(entries).filter(([,e])=>(e.vid||"main")===cur).sort((a,b)=>b[1].date.localeCompare(a[1].date)||b[1].km-a[1].km);
 const MONTHS=["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sep.","Okt.","Nov.","Dez."];
-const readings=()=>list().map(([,e])=>({date:e.date,km:e.km})).concat(bikes[cur]&&bikes[cur].kmDate&&bikes[cur].km!==""?[{date:bikes[cur].kmDate,km:Number(bikes[cur].km)}]:[]);
+const readings=()=>list().map(([,e])=>({date:e.date,km:e.km}));
+// Früher stand ein Kilometerstand mit Datum am Fahrzeug. Er wird als Eintrag in die Timeline übernommen.
+function oldReading(b,id,list){
+  const km=Number(b.km);
+  if(!/^\d{4}-\d\d-\d\d$/.test(b.kmDate)||String(b.km??"")===""||!(km>=0&&km<1e8))return null;
+  if(list.some(e=>e.date===b.kmDate&&e.km===km))return null;
+  return {vid:id,date:b.kmDate,type:"Kilometerstand",km,cost:0,note:"",title:""};
+}
+async function moveReadings(){
+  const jobs=[];
+  for(const [id,b] of Object.entries(bikes)){
+    if(!b.kmDate)continue;
+    const e=oldReading(b,id,Object.values(entries).filter(x=>(x.vid||"main")===id)),{km,kmDate,...x}=b;
+    if(e)entries["km-"+id]=e;
+    bikes[id]=x;jobs.push([id,x,e]);
+  }
+  // Erst der Eintrag, dann das Fahrzeug: Bricht es dazwischen ab, geht nichts verloren.
+  try{for(const [id,x,e] of jobs){if(e)await db.doc("entries/km-"+id).set(e);await db.doc("bike/"+id).set(x)}}
+  catch(e){$("msg").textContent="Sichern fehlgeschlagen."}
+}
 // Strecke zwischen zwei Ablesungen wird nach Tagen auf die Jahre verteilt. Ein Jahr endet mit dem Stand vom 31.12.
 function yearly(){
   const day1=d=>Date.parse(d)/864e5;
@@ -82,7 +101,7 @@ const lastHu=()=>list().find(([,e])=>e.type==="HU"&&e.date<=today())?.[1];
 // StVZO Anlage VIII Nr. 2.1 und 2.3, private Nutzung: alle 24 Monate, beim Auto die erste HU nach 36 Monaten.
 // Gezählt wird ab dem Monat der letzten HU, fällig ist sie bis zum Ende des Zielmonats.
 function nextHu(){
-  const now=today(),nowYear=Number(now.slice(0,4)),last=lastHu(),none={text:"–",hint:"Keine HU eingetragen"};
+  const now=today(),nowYear=Number(now.slice(0,4)),last=lastHu(),none={text:"–",hint:bike.firstReg||bike.year?"Keine HU eingetragen":`<button class="plain" style="padding:0;text-align:left" data-editveh="${h(cur)}">Erstzulassung ergänzen</button>`};
   const firstYears=bike.kind==="Auto"?3:2;
   if(!last&&!bike.firstReg){
     // Ohne Erstzulassung lässt sich die erste HU nur nach unten abschätzen: zugelassen wird frühestens im Baujahr.
@@ -140,7 +159,7 @@ function render(){
     if(edit){
       const e=entries[edit]||{date:new Date().toLocaleDateString("sv-SE"),type:reading?"Kilometerstand":""};
       const isR=e.type==="Kilometerstand",hidden=(id,v)=>`<input type="hidden" id="${id}" value="${h(v)}">`;
-      o+=`<div class="card">${isR?hidden("title","")+hidden("type",e.type)+hidden("cost","")+hidden("note",e.note):field("title","Titel",e.title)}${field("date","Datum *",e.date,"date")}${isR?"":`<label>Typ *<select id="type">${entries[edit]?"":'<option value="">Bitte wählen</option>'}${TYPES.filter(t=>t!=="Kilometerstand").map(t=>`<option ${t===e.type?"selected":""}>${t}</option>`).join("")}</select></label>`}${field("km","Kilometerstand *",e.km,"number",'min="0"'+(entries[edit]?"":` placeholder="Letzter Stand: ${num(all.length?Math.max(...all.map(x=>x[1].km)):bike.km)} km"`))}${isR?"":field("cost","Kosten in Euro",e.cost||"","number",'min="0" step="0.01"')+area("note","Notiz",e.note)}${ERR}<button data-do="saveEntry">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button>${entries[edit]?' <button class="plain" data-do="del">Löschen</button>':""}</div>`;
+      o+=`<div class="card">${isR?hidden("title","")+hidden("type",e.type)+hidden("cost","")+hidden("note",e.note):field("title","Titel",e.title)}${field("date","Datum *",e.date,"date")}${isR?"":`<label>Typ *<select id="type">${entries[edit]?"":'<option value="">Bitte wählen</option>'}${TYPES.filter(t=>t!=="Kilometerstand").map(t=>`<option ${t===e.type?"selected":""}>${t}</option>`).join("")}</select></label>`}${field("km","Kilometerstand *",e.km,"number",'min="0"'+(entries[edit]||!all.length?"":` placeholder="Letzter Stand: ${num(Math.max(...all.map(x=>x[1].km)))} km"`))}${isR?"":field("cost","Kosten in Euro",e.cost||"","number",'min="0" step="0.01"')+area("note","Notiz",e.note)}${ERR}<button data-do="saveEntry">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button>${entries[edit]?' <button class="plain" data-do="del">Löschen</button>':""}</div>`;
     }else{
       o+=`<p><button data-do="new">Neuer Eintrag</button></p>${select("filter","Typ filtern",["Alle",...TYPES],filter||"Alle")}`;
       let year="";
@@ -152,14 +171,16 @@ function render(){
   }else if(!gedit){
     const sel=cur;
     o+='<div class="grid">'+Object.entries(bikes).map(([id,x])=>{bike=x;return `<div><button class="item" style="margin:0;width:100%;--acc:${COLORS[x.color]||COLORS.Blau}" data-veh="${h(id)}">${pics(x)[0]?`<img src="${photoUrl(pics(x)[0])}" alt="" style="display:block;width:100%;max-width:150px;aspect-ratio:64/40;object-fit:cover;border-radius:8px">`:icon()}<div><b>${name(x)}</b>${x.year?` (${h(x.year)})`:""}</div><div class="mute">${h(x.kind)}${id===sel?" · ausgewählt":""}</div></button><button class="plain" data-editveh="${h(id)}">Bearbeiten</button></div>`}).join("")+'</div><p><button data-do="add">Fahrzeug hinzufügen</button></p>';
+  }else if(!bikes[gedit]){
+    o+=`<h2 style="margin:0 0 12px">Neues Fahrzeug</h2><div class="card">${field("brand","Marke","")}${field("model","Modell","")}<label>Fahrzeugtyp<select id="kind"><option value="">Bitte wählen</option>${KINDS.map(k=>`<option>${k}</option>`).join("")}</select></label>${ERR}<button data-do="saveBike">Anlegen</button> <button class="plain" data-do="cancel">Abbrechen</button></div>`;
   }else{
-    bike=bikes[gedit]||{};
-    o+=`<div class="card">${icon()}${field("brand","Marke *",bike.brand)}${field("model","Modell *",bike.model)}${field("year","Baujahr",bike.year,"number")}${field("firstReg","Erstzulassung",bike.firstReg,"date")}${field("km","Kilometerstand *",bike.km,"number",'min="0"')}${field("kmDate","Stand vom *",bikes[gedit]?bike.kmDate:new Date().toLocaleDateString("sv-SE"),"date")}${select("kind","Fahrzeugtyp",KINDS,bike.kind)}${select("color","Farbe",Object.keys(COLORS),bike.color)}${field("ccm","Hubraum (cm³)",bike.ccm,"number")}${field("power","Leistung (kW)",bike.power,"number")}${field("plate","Kennzeichen",bike.plate)}${field("tires","Reifengrößen",bike.tires)}${area("special","Besonderheiten",bike.special)}${area("story","Geschichte",bike.story)}${ERR}<button data-do="saveBike">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button>${bikes[gedit]?' <button class="plain" style="color:#d70015" data-do="delbike">Fahrzeug löschen</button>':""}</div>`;
+    bike=bikes[gedit];
+    o+=`<div class="card">${icon()}${field("brand","Marke *",bike.brand)}${field("model","Modell *",bike.model)}${field("year","Baujahr",bike.year,"number")}${field("firstReg","Erstzulassung",bike.firstReg,"date")}${select("kind","Fahrzeugtyp",KINDS,bike.kind)}${select("color","Farbe",Object.keys(COLORS),bike.color)}${field("ccm","Hubraum (cm³)",bike.ccm,"number")}${field("power","Leistung (kW)",bike.power,"number")}${field("plate","Kennzeichen",bike.plate)}${field("tires","Reifengrößen",bike.tires)}${area("special","Besonderheiten",bike.special)}${area("story","Geschichte",bike.story)}${ERR}<button data-do="saveBike">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button> <button class="plain" style="color:#d70015" data-do="delbike">Fahrzeug löschen</button></div>`;
   }
   v.innerHTML=o;
 }
 const label=b=>[b.brand,b.model].filter(Boolean).join(" ");
-const BIKE=["brand","model","year","firstReg","km","kmDate","kind","color","ccm","power","plate","tires","special","story"];
+const BIKE=["brand","model","year","firstReg","kind","color","ccm","power","plate","tires","special","story"];
 function settingsView(){
   let o='<p><button class="plain" data-do="closeset">‹ Zurück</button></p><div class="card"><div class="mute">Daten exportieren (JSON)</div>';
   o+=Object.entries(bikes).map(([id,x])=>`<div>${h(label(x))} <button class="plain" data-export="${h(id)}">Exportieren</button></div>`).join("")||"<div>Noch kein Fahrzeug</div>";
@@ -198,6 +219,8 @@ function parseImport(text){
     if(!/^\d{4}-\d\d-\d\d$/.test(e.date)||!(km>=0&&km<1e8)||!(cost>=0&&cost<1e9))throw 0;
     return {id:str(e.id),date:e.date,type:TYPES.includes(e.type)?e.type:"Sonstiges",km,cost,note:str(e.note),title:str(e.title)};
   });
+  const old=oldReading(d.vehicle,"",list);
+  if(old)list.push({...old,id:"km-"+v.id});
   const same=b=>b&&["brand","model","year"].every(k=>(b[k]||"")===v[k]);
   const match=Object.keys(bikes).find(i=>i===v.id)||Object.keys(bikes).find(i=>same(bikes[i]));
   const photos=Array.isArray(d.photos)?d.photos:[];
@@ -281,7 +304,7 @@ document.addEventListener("click",ev=>{
   if((d.tab||d.do==="settings")&&dirty&&(edit||gedit)&&!confirm("Ungesicherte Eingaben verwerfen?"))return;
   if(d.tab){gallery=false;settings=false;imp=null;sub=false;tab=d.tab;edit=gedit=null}
   else if(d.veh){cur=d.veh;tab="Dashboard"}
-  else if(d.editveh)cur=gedit=d.editveh;
+  else if(d.editveh){from=tab;tab="Garage";cur=gedit=d.editveh}
   else if(d.do==="add")gedit="v"+Date.now();
   else if(d.do==="first"){tab="Garage";gedit="v"+Date.now()}
   else if(d.id){edit=d.id;reading=false}
@@ -293,7 +316,7 @@ document.addEventListener("click",ev=>{
   else if(d.do==="closegal")gallery=false;
   else if(d.do==="details")sub=true;
   else if(d.do==="back")sub=false;
-  else if(d.do==="cancel")edit=gedit=null;
+  else if(d.do==="cancel"){if(bikes[gedit])tab=from;edit=gedit=null}
   else if(!ready){$("msg").textContent="Daten werden noch geladen.";return}
   else if(d.export){exportBike(d.export);return}
   else if(d.do==="impCancel")imp=null;
@@ -312,20 +335,19 @@ document.addEventListener("click",ev=>{
   }else if(d.do==="saveEntry"){
     const missing=["date","type","km"].find(i=>val(i)==="");
     if(missing){fail("Bitte Datum, Typ und Kilometerstand ausfüllen.",missing);return}
-    const day0=val("date"),k=Number(val("km")),others=list().filter(([i])=>i!==edit).map(x=>x[1]).concat(bikes[cur].kmDate?[{date:bikes[cur].kmDate,km:Number(bikes[cur].km)}]:[]),isNew=!entries[edit];
+    const day0=val("date"),k=Number(val("km")),others=list().filter(([i])=>i!==edit).map(x=>x[1]),isNew=!entries[edit];
     const low=Math.max(0,...others.filter(x=>x.date<day0||(isNew&&x.date===day0)).map(x=>x.km)),later=others.filter(x=>x.date>day0).map(x=>x.km);
     if(k<low){fail(`Zum ${day(day0)} sind mindestens ${num(low)} km nötig.`,"km");return}
     if(later.length&&k>Math.min(...later)){fail(`Ein späterer Stand hat ${num(Math.min(...later))} km. Höher darf der Stand am ${day(day0)} nicht sein.`,"km");return}
     const id=edit,e={vid:cur,date:val("date"),type:val("type"),km:Number(val("km")),cost:Number(val("cost")),note:val("note"),title:val("title")};
     entries[id]=e;edit=null;write(()=>db.doc("entries/"+id).set(e));
   }else if(d.do==="saveBike"){
-    const missing=["brand","model","km","kmDate"].find(i=>val(i)==="");
-    if(missing){fail("Bitte Marke, Modell, Kilometerstand und Datum ausfüllen.",missing);return}
-    const k=Number(val("km")),at=val("kmDate"),mine=Object.values(entries).filter(e=>(e.vid||"main")===gedit);
-    if(mine.some(e=>(e.date<at&&e.km>k)||(e.date>at&&e.km<k))){fail(`${num(k)} km am ${day(at)} passt nicht zu den Einträgen in der Timeline.`,"km");return}
-    const id=gedit,x={};
-    BIKE.forEach(k=>x[k]=val(k));
-    if(bikes[id]?.photos)x.photos=bikes[id].photos;bikes[id]=x;cur=id;gedit=null;write(()=>db.doc("bike/"+id).set(x));
+    const missing=["brand","model","kind"].find(i=>val(i)==="");
+    if(missing){fail("Bitte Marke, Modell und Fahrzeugtyp ausfüllen.",missing);return}
+    tab=bikes[gedit]?from:"Dashboard";
+    const id=gedit,x={color:"Blau",...bikes[id]};
+    BIKE.forEach(k=>{if($(k))x[k]=val(k)});
+    bikes[id]=x;cur=id;gedit=null;write(()=>db.doc("bike/"+id).set(x));
   }else return;
   render();
 });
@@ -337,7 +359,7 @@ render();
   if(window.claude)window.claude.use("assets").then(x=>{assets=x;if(gallery)render()},()=>{});
   if(!db)return off();
   let a=false,b=false;
-  const done=()=>{if(a&&b&&!ready){ready=true;$("msg").textContent=""}if(!dirty&&!edit)render()};
+  const done=()=>{if(a&&b&&!ready){ready=true;$("msg").textContent="";moveReadings()}if(!dirty&&!edit)render()};
   const fail=()=>{$("msg").textContent="Laden fehlgeschlagen."};
   db.collection("bike").onSnapshot(s=>{bikes={};s.docs.forEach(d=>bikes[d.id]={...d.data()});a=true;done()},fail);
   db.collection("entries").onSnapshot(s=>{entries={};s.docs.forEach(d=>entries[d.id]={...d.data()});b=true;done()},fail);
