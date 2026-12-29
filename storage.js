@@ -22,6 +22,21 @@
     return keys.map((k, i) => [k, values[i]]);
   };
   const db = {
+    // Alles oder nichts: [Pfad, Wert], null löscht. Bricht ein Schritt ab, bleibt der alte Stand.
+    batch: async ops => {
+      const t = (await open).transaction(["bike", "entries"], "readwrite");
+      const end = new Promise((ok, no) => {
+        t.oncomplete = () => ok();
+        t.onerror = t.onabort = () => no(t.error);
+      });
+      try {
+        for (const [path, v] of ops) {
+          const [store, id] = path.split("/"), s = t.objectStore(store);
+          if (v === null) s.delete(id); else s.put(JSON.parse(JSON.stringify(v)), id);
+        }
+      } catch (e) { t.abort(); }
+      return end;
+    },
     collection: name => ({
       onSnapshot: (next, fail) => {
         all(name).then(rows => next({ docs: rows.map(([id, v]) => ({ id, data: () => v })) }), fail);
