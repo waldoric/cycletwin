@@ -47,7 +47,7 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 <nav id="nav"></nav>
 <script src="storage.js?v=2"></script>
 <script src="lang.js?v=3"></script>
-<script src="releases.js?v=0.19"></script>
+<script src="releases.js?v=0.20"></script>
 <script>
 const TYPES=["Wartung/Inspektion","Reparatur","Verschleißteile","Umbau/Zubehör","HU","Pflege/Einlagerung","Sonstiges","Kilometerstand"];
 const ICONS={"Naked Bike":"M13 30L26 20H40L51 30M40 20L44 10H50M26 20L15 16M28 20C30 11 38 11 40 20","Chopper":"M13 30L26 27H36L51 30L38 5H31M26 27C19 25 15 19 14 9M27 26C30 18 37 18 42 13","Rennmaschine":"M13 30L28 24L51 30L46 19C52 13 44 9 38 14C32 19 22 17 9 9L28 24M41 13L47 6","Klassik":"M13 30L27 23H39L51 30L42 11H47M15 18H30C31 11 41 11 43 17M52 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0","Reiseenduro":"M13 30L26 18H40L51 30M40 18L45 9L50 2M45 9L56 14M26 18H17M4 13H17V23H4Z","Enduro":"M13 30L27 16L42 14L51 30M42 14L40 7H46M7 10L27 16M43 17L59 13M27 16L31 28H40L42 14","Tourer":"M13 30L28 24H40L51 30M40 24L46 13C54 13 58 18 56 22H44M46 13L44 3M18 16H34L40 24M4 8H17V17H4Z","Roller":"M6 28C6 15 18 15 30 18L32 30H42L46 9H52M46 9L51 30M14 14H28","Elektro":"M13 30L28 23H40L51 30M40 23L46 12H52M31 2L23 14H32L27 23","Auto":"M5 30V22L15 20L23 10H41L51 20L60 22V30M21 30H43M32 10V20M15 20H51"};
@@ -263,13 +263,15 @@ const DUE=()=>`<span class="badge soon">${tr("Export fällig")}</span>`;
 let busy=false;
 const shrink=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const f=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*f);c.height=Math.round(i.height*f);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.85))};i.onerror=no;i.src=src});
 const toBlob=u=>{const s=atob(u.split(",")[1]);return new Blob([Uint8Array.from(s,c=>c.charCodeAt(0))],{type:"image/jpeg"})};
+// Ortszeit für Dateinamen, ohne Doppelpunkt (in Dateinamen nicht überall erlaubt) und nach Namen sortierbar: 2027-01-31_18-05
+const stamp=()=>new Date().toLocaleString("sv-SE").slice(0,16).replace(" ","_").replace(":","-");
 async function exportBike(id){
   if(!dl){say("Export ist in dieser Ansicht nicht verfügbar.");return}
   const x=bikes[id],photos=[];
   try{for(const [n,p] of pics(x).entries()){say("Sichere Foto {0} von {1} …",n+1,pics(x).length);photos.push(await shrink(photoUrl(p)))}}
   catch(e){say("Ein Foto ließ sich nicht laden, es wurde nichts exportiert.");return}
   const data={format:"fahrzeug-werkstattbuch",version:2,photos,vehicle:{...x,id,photos:undefined},entries:Object.entries(entries).filter(([,e])=>(e.vid||"main")===id).map(([i,e])=>({...e,id:i}))},sum=checksum(id);
-  try{await dl.save({filename:(label(x).replace(/[^\p{L}\p{N}]+/gu,"-")||tr("fahrzeug"))+".json",data:JSON.stringify(data,null,2)});say("Exportiert.")}
+  try{await dl.save({filename:(label(x).replace(/[^\p{L}\p{N}]+/gu,"-")||tr("fahrzeug"))+"_"+stamp()+".json",data:JSON.stringify(data,null,2)});say("Exportiert.")}
   catch(e){say("Export nicht durchgeführt.");return}
   noteExport(id,sum);
   // Wer während des Exports ein Formular geöffnet hat, behält seine Eingaben.

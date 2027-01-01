@@ -1,6 +1,9 @@
 // Veröffentlichungen, neueste zuerst. Der oberste Eintrag ist die Version, die die App anzeigt.
 // Jede Veröffentlichung bekommt oben einen neuen Eintrag in beiden Sprachen. Danach ?v= in index.html auf dieselbe Version setzen.
 const RELEASES = [
+  { v: "0.20", date: "2027-01-01",
+    de: ["Der Dateiname beim Export enthält jetzt Datum und Uhrzeit."],
+    en: ["The export file name now includes the date and time."] },
   { v: "0.19", date: "2027-01-01",
     de: ["Die Einstellungen zeigen die Version der App.", "Neue Seite „Änderungen“ mit allen bisherigen Versionen."],
     en: ["The settings show the app version.", "New “Changes” page listing all versions so far."] },
