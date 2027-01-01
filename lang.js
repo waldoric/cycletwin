@@ -46,7 +46,7 @@ const EN = {
   "Lade Foto {0} von {1} …": "Loading photo {0} of {1} …", "{0} Foto(s) konnten nicht hochgeladen werden.": "{0} photo(s) could not be uploaded.",
   "Sichern fehlgeschlagen. Die Fotos sind unverändert.": "Saving failed. The photos are unchanged.",
   // Einstellungen, Export und Import
-  "Einstellungen": "Settings", "Sprache": "Language", "Akzentfarbe": "Accent colour", "Daten exportieren (JSON)": "Export data (JSON)", "Exportieren": "Export", "Noch kein Fahrzeug": "No vehicle yet",
+  "Einstellungen": "Settings", "Version {0}": "Version {0}", "Änderungen": "Changes", "Sprache": "Language", "Akzentfarbe": "Accent colour", "Daten exportieren (JSON)": "Export data (JSON)", "Exportieren": "Export", "Noch kein Fahrzeug": "No vehicle yet",
   "Fahrzeug importieren (JSON)": "Import vehicle (JSON)", "{0} Einträge und {1} Fotos in der Datei": "In the file: {0} entries, {1} photos",
   "Dieses Fahrzeug gibt es schon. „Ersetzen“ überschreibt seine Stammdaten und {0} vorhandene Einträge.": "This vehicle already exists. “Replace” overwrites its details and existing entries ({0}).",
   "Ersetzen": "Replace", "Als Kopie anlegen": "Add as a copy", "Importieren": "Import", "fahrzeug": "vehicle",
