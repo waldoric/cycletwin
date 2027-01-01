@@ -37,6 +37,7 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 .accents{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}.accents button{background:none;color:var(--text);font-size:13px;padding:8px 0}
 .accents span{display:block;box-sizing:border-box;width:36px;height:36px;border-radius:50%;margin:0 auto 6px}.accents [aria-pressed=true]{font-weight:700}.accents [aria-pressed=true] span{outline:2px solid var(--text);outline-offset:2px}
 .langs{display:flex;gap:8px;margin-top:8px}.langs button{flex:1}.langs [aria-pressed=false]{background:var(--bg);color:var(--text)}
+.exp{display:flex;align-items:center;justify-content:space-between;gap:12px}.exp>div{min-width:0;overflow-wrap:anywhere}.exp button{flex:none}
 .pie{width:180px;height:180px;border-radius:50%;margin:12px auto;display:grid;place-items:center}.pie>div{width:124px;height:124px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap}
 </style>
 </head>
@@ -44,7 +45,7 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 <main><div id="msg" class="mute" role="status">Lade …</div><div id="view"></div></main>
 <nav id="nav"></nav>
 <script src="storage.js?v=2"></script>
-<script src="lang.js?v=1"></script>
+<script src="lang.js?v=2"></script>
 <script>
 const TYPES=["Wartung/Inspektion","Reparatur","Verschleißteile","Umbau/Zubehör","HU","Pflege/Einlagerung","Sonstiges","Kilometerstand"];
 const ICONS={"Naked Bike":"M13 30L26 20H40L51 30M40 20L44 10H50M26 20L15 16M28 20C30 11 38 11 40 20","Chopper":"M13 30L26 27H36L51 30L38 5H31M26 27C19 25 15 19 14 9M27 26C30 18 37 18 42 13","Rennmaschine":"M13 30L28 24L51 30L46 19C52 13 44 9 38 14C32 19 22 17 9 9L28 24M41 13L47 6","Klassik":"M13 30L27 23H39L51 30L42 11H47M15 18H30C31 11 41 11 43 17M52 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0","Reiseenduro":"M13 30L26 18H40L51 30M40 18L45 9L50 2M45 9L56 14M26 18H17M4 13H17V23H4Z","Enduro":"M13 30L27 16L42 14L51 30M42 14L40 7H46M7 10L27 16M43 17L59 13M27 16L31 28H40L42 14","Tourer":"M13 30L28 24H40L51 30M40 24L46 13C54 13 58 18 56 22H44M46 13L44 3M18 16H34L40 24M4 8H17V17H4Z","Roller":"M6 28C6 15 18 15 30 18L32 30H42L46 9H52M46 9L51 30M14 14H28","Elektro":"M13 30L28 23H40L51 30M40 23L46 12H52M31 2L23 14H32L27 23","Auto":"M5 30V22L15 20L23 10H41L51 20L60 22V30M21 30H43M32 10V20M15 20H51"};
@@ -193,6 +194,7 @@ function render(){
     const next=nextHu();
     const tile=(t,x,extra="")=>`<div class="card"><div class="mute">${t}</div><div class="big">${x}</div>${extra}</div>`;
     if(!sub){const yr=String(new Date().getFullYear()),ky=yearly()[yr];
+    if(exportDue(cur))o+=`<div class="card exp"><div>${DUE()}<div class="mute">${exportText(cur)}</div></div><button data-export="${h(cur)}">${tr("Exportieren")}</button></div>`;
     o+=`<button class="item" data-do="gallery" style="margin-bottom:12px">${pics(bike)[0]?`<img src="${photoUrl(pics(bike)[0])}" alt="" style="display:block;width:100%;max-height:220px;object-fit:cover;border-radius:10px">`:icon()}<div>${name(bike)}</div><div class="mute">${tr("Fotos ({0})",pics(bike).length)}</div></button><div class="grid">${tile(tr("Kilometerstand"),km===null?"–":num(km)+" km")}${tile(tr("Nächste HU"),next.text,next.badge?`<div class="badge ${next.state}">${next.badge}</div>`:next.hint?`<div class="mute">${next.hint}</div>`:"")}${tile(tr("Kilometer {0}",yr)+(ky&&ky.part?` (${ky.part})`:""),kmText(ky))}${tile(tr("Kosten {0}",yr),eur(years[yr]))}</div><p><button data-do="reading" style="width:100%">${tr("Stand erfassen")}</button></p><p><button class="plain" data-do="details" style="width:100%">${tr("Details")}</button></p>`;}else{
     const kmRows=Object.entries(yearly()).reverse().map(([y,v])=>[y,v.km,kmText(v),v.part]);
     o+=`<p><button class="plain" data-do="back">${tr("‹ Übersicht")}</button></p><div class="card"><div class="mute">${tr("Kosten pro Jahr")}</div>${all.length?bars(costRows(years)):`<div>${tr("Noch keine Einträge")}</div>`}</div><div class="card"><div class="mute">${tr("Kilometer pro Jahr")}</div>${kmRows.length?bars(kmRows):`<div>${tr("Dafür braucht es zwei Stände mit unterschiedlichem Datum.")}</div>`}<div class="mute">${tr("„ca.“: über den Jahreswechsel nach Tagen verteilt. Ein Stand zum Jahresende macht den Wert genau.")}</div></div><div class="card"><div class="mute">${tr("Kosten je Eintragstyp")}</div>${(()=>{const s=["var(--acc)",...["white 40%","black 40%","white 65%","black 60%","white 20%","black 20%"].map(m=>`color-mix(in srgb,var(--acc),${m})`)];const p=TYPES.map((t,i)=>[t,all.reduce((a,[,e])=>a+(e.type===t?e.cost:0),0),s[i]]).filter(x=>x[1]>0),sum=p.reduce((a,x)=>a+x[1],0);if(!sum)return `<div>${tr("Noch keine Kosten")}</div>`;let at=0;const g=p.map(x=>{const a=at;at+=x[1]/sum*100;return `${x[2]} ${a}% ${at}%`}).join(",");return `<div class="pie" style="background:conic-gradient(${g})"><div><span class="mute">${tr("Gesamt")}</span><b>${eur(sum)}</b></div></div>`+p.map(x=>`<div><span style="display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:${x[2]}"></span>${h(tr(x[0]))}: <b>${eur(x[1])}</b> (${tr("{0} %",Math.round(x[1]/sum*100))})</div>`).join("")})()}</div>`;}
@@ -225,7 +227,7 @@ const label=b=>[b.brand,b.model].filter(Boolean).join(" ");
 const BIKE=["brand","model","year","firstReg","kind","color","ccm","power","plate","tires","special","story"];
 function settingsView(){
   let o=`<p><button class="plain" data-do="closeset">${tr("‹ Zurück")}</button></p><div class="card"><div class="mute">${tr("Sprache")}</div><div class="langs">${Object.entries({de:"Deutsch",en:"English"}).map(([l,n])=>`<button data-lang="${l}" lang="${l}" aria-pressed="${l===lang}">${n}</button>`).join("")}</div></div><div class="card"><div class="mute">${tr("Akzentfarbe")}</div><div class="accents">`+Object.entries(ACCENTS).map(([n,c])=>`<button data-accent="${n}" aria-pressed="${n===(ACCENTS[accent]?accent:"Blau")}"><span style="background:${c}"></span>${tr(n)}</button>`).join("")+`</div></div><div class="card"><div class="mute">${tr("Daten exportieren (JSON)")}</div>`;
-  o+=Object.entries(bikes).map(([id,x])=>`<div>${h(label(x))} <button class="plain" data-export="${h(id)}">${tr("Exportieren")}</button></div>`).join("")||`<div>${tr("Noch kein Fahrzeug")}</div>`;
+  o+=Object.entries(bikes).map(([id,x])=>`<div class="exp"><div>${h(label(x))}<div class="mute">${exportText(id)}</div>${exportDue(id)?DUE():""}</div><button class="plain" data-export="${h(id)}">${tr("Exportieren")}</button></div>`).join("")||`<div>${tr("Noch kein Fahrzeug")}</div>`;
   o+='</div><div class="card">';
   if(!imp)return o+`<label>${tr("Fahrzeug importieren (JSON)")}<input type="file" id="file" accept=".json,application/json"></label></div>`;
   o+=`<p><b>${h(label(imp.v))}</b><br>${tr("{0} Einträge und {1} Fotos in der Datei",imp.entries.length,imp.photos.length)}</p>`;
@@ -235,6 +237,23 @@ function settingsView(){
   }else o+=`<button data-do="impNew">${tr("Importieren")}</button>`;
   return o+` <button class="plain" data-do="impCancel">${tr("Abbrechen")}</button>`+ERR+'</div>';
 }
+// Letzter Export je Fahrzeug, je Browser gemerkt: Zeitpunkt und Prüfsumme des Inhalts, damit unveränderte Daten keine Erinnerung auslösen.
+const REMIND_DAYS=30;
+const exportsDone=()=>{try{return JSON.parse(localStorage.getItem("exports"))||{}}catch(e){return {}}};
+const checksum=id=>{
+  const own=Object.entries(entries).filter(([,e])=>(e.vid||"main")===id).sort((a,b)=>a[0]<b[0]?-1:1);
+  let n=5381;for(const c of JSON.stringify([bikes[id],own]))n=(n*33^c.codePointAt(0))>>>0;
+  return n;
+};
+const noteExport=(id,sum)=>{try{localStorage.setItem("exports",JSON.stringify({...exportsDone(),[id]:{at:Date.now(),sum}}))}catch(e){}};
+const exportText=id=>{const x=exportsDone()[id];return x?tr("Letzter Export: {0}",day(new Date(x.at).toLocaleDateString("sv-SE"))):tr("Noch kein Export vermerkt")};
+// Fällig: Einträge ohne vermerkten Export, oder Änderungen seit einem Export, der mindestens REMIND_DAYS zurückliegt.
+const exportDue=id=>{
+  if(!ready||!db)return false;
+  const x=exportsDone()[id];
+  return x?Date.now()-x.at>=REMIND_DAYS*864e5&&x.sum!==checksum(id):Object.values(entries).some(e=>(e.vid||"main")===id);
+};
+const DUE=()=>`<span class="badge soon">${tr("Export fällig")}</span>`;
 let busy=false;
 const shrink=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const f=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*f);c.height=Math.round(i.height*f);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.85))};i.onerror=no;i.src=src});
 const toBlob=u=>{const s=atob(u.split(",")[1]);return new Blob([Uint8Array.from(s,c=>c.charCodeAt(0))],{type:"image/jpeg"})};
@@ -243,9 +262,12 @@ async function exportBike(id){
   const x=bikes[id],photos=[];
   try{for(const [n,p] of pics(x).entries()){say("Sichere Foto {0} von {1} …",n+1,pics(x).length);photos.push(await shrink(photoUrl(p)))}}
   catch(e){say("Ein Foto ließ sich nicht laden, es wurde nichts exportiert.");return}
-  const data={format:"fahrzeug-werkstattbuch",version:2,photos,vehicle:{...x,id,photos:undefined},entries:Object.entries(entries).filter(([,e])=>(e.vid||"main")===id).map(([i,e])=>({...e,id:i}))};
+  const data={format:"fahrzeug-werkstattbuch",version:2,photos,vehicle:{...x,id,photos:undefined},entries:Object.entries(entries).filter(([,e])=>(e.vid||"main")===id).map(([i,e])=>({...e,id:i}))},sum=checksum(id);
   try{await dl.save({filename:(label(x).replace(/[^\p{L}\p{N}]+/gu,"-")||tr("fahrzeug"))+".json",data:JSON.stringify(data,null,2)});say("Exportiert.")}
-  catch(e){say("Export nicht durchgeführt.")}
+  catch(e){say("Export nicht durchgeführt.");return}
+  noteExport(id,sum);
+  // Wer während des Exports ein Formular geöffnet hat, behält seine Eingaben.
+  if(!edit&&!gedit)render();
 }
 function parseImport(text){
   const d=JSON.parse(text);

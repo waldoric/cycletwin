@@ -52,6 +52,7 @@ const EN = {
   "Ersetzen": "Replace", "Als Kopie anlegen": "Add as a copy", "Importieren": "Import", "fahrzeug": "vehicle",
   "Export ist in dieser Ansicht nicht verfügbar.": "Export is not available in this view.", "Sichere Foto {0} von {1} …": "Saving photo {0} of {1} …",
   "Ein Foto ließ sich nicht laden, es wurde nichts exportiert.": "A photo could not be loaded, nothing was exported.",
+  "Letzter Export: {0}": "Last export: {0}", "Noch kein Export vermerkt": "No export recorded yet", "Export fällig": "Export due",
   "Exportiert.": "Exported.", "Export nicht durchgeführt.": "Export was not completed.",
   "Fotos können in dieser Ansicht nicht hochgeladen werden, es wurde nichts importiert.": "Photos cannot be uploaded in this view, nothing was imported.",
   "Fotos ließen sich nicht hochladen, es wurde nichts importiert.": "The photos could not be uploaded, nothing was imported.",
