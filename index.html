@@ -38,6 +38,7 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 .accents span{display:block;box-sizing:border-box;width:36px;height:36px;border-radius:50%;margin:0 auto 6px}.accents [aria-pressed=true]{font-weight:700}.accents [aria-pressed=true] span{outline:2px solid var(--text);outline-offset:2px}
 .langs{display:flex;gap:8px;margin-top:8px}.langs button{flex:1}.langs [aria-pressed=false]{background:var(--bg);color:var(--text)}
 .exp{display:flex;align-items:center;justify-content:space-between;gap:12px}.exp>div{min-width:0;overflow-wrap:anywhere}.exp button{flex:none}
+.rel{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.rel h2{font-size:16px;margin:0}.chg{margin:6px 0 0;padding-left:20px}.chg li+li{margin-top:4px}
 .pie{width:180px;height:180px;border-radius:50%;margin:12px auto;display:grid;place-items:center}.pie>div{width:124px;height:124px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap}
 </style>
 </head>
@@ -45,7 +46,8 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 <main><div id="msg" class="mute" role="status">Lade …</div><div id="view"></div></main>
 <nav id="nav"></nav>
 <script src="storage.js?v=2"></script>
-<script src="lang.js?v=2"></script>
+<script src="lang.js?v=3"></script>
+<script src="releases.js?v=0.19"></script>
 <script>
 const TYPES=["Wartung/Inspektion","Reparatur","Verschleißteile","Umbau/Zubehör","HU","Pflege/Einlagerung","Sonstiges","Kilometerstand"];
 const ICONS={"Naked Bike":"M13 30L26 20H40L51 30M40 20L44 10H50M26 20L15 16M28 20C30 11 38 11 40 20","Chopper":"M13 30L26 27H36L51 30L38 5H31M26 27C19 25 15 19 14 9M27 26C30 18 37 18 42 13","Rennmaschine":"M13 30L28 24L51 30L46 19C52 13 44 9 38 14C32 19 22 17 9 9L28 24M41 13L47 6","Klassik":"M13 30L27 23H39L51 30L42 11H47M15 18H30C31 11 41 11 43 17M52 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0","Reiseenduro":"M13 30L26 18H40L51 30M40 18L45 9L50 2M45 9L56 14M26 18H17M4 13H17V23H4Z","Enduro":"M13 30L27 16L42 14L51 30M42 14L40 7H46M7 10L27 16M43 17L59 13M27 16L31 28H40L42 14","Tourer":"M13 30L28 24H40L51 30M40 24L46 13C54 13 58 18 56 22H44M46 13L44 3M18 16H34L40 24M4 8H17V17H4Z","Roller":"M6 28C6 15 18 15 30 18L32 30H42L46 9H52M46 9L51 30M14 14H28","Elektro":"M13 30L28 23H40L51 30M40 23L46 12H52M31 2L23 14H32L27 23","Auto":"M5 30V22L15 20L23 10H41L51 20L60 22V30M21 30H43M32 10V20M15 20H51"};
@@ -58,7 +60,7 @@ try{accent=localStorage.getItem("accent")}catch(e){}
 const setAccent=a=>{accent=a;try{localStorage.setItem("accent",a)}catch(e){}};
 // Früher färbte das Fahrzeug die App. Einmalig übernehmen, damit sie beim ersten Öffnen aussieht wie zuvor.
 const adoptAccent=()=>{const first=Object.values(bikes)[0];if(!ACCENTS[accent]&&first)setAccent({Grün:"Grün",Gelb:"Ocker",Schwarz:"Grau"}[first.color]||"Blau")};
-let reading=false,gallery=false,assets=null,settings=false,imp=null,dl=null,sub=false,bikes={},cur=null,gedit=null,from="Garage",bike={},entries={},tab="Dashboard",edit=null,filter="",db=null,ready=false,dirty=false;
+let reading=false,gallery=false,assets=null,settings=false,changes=false,imp=null,dl=null,sub=false,bikes={},cur=null,gedit=null,from="Garage",bike={},entries={},tab="Dashboard",edit=null,filter="",db=null,ready=false,dirty=false;
 const $=id=>document.getElementById(id);
 // Sprache der Oberfläche, je Browser gemerkt. Der deutsche Text ist der Schlüssel für die Übersetzung in lang.js.
 let lang="de",said=["Lade …"];
@@ -181,8 +183,10 @@ function render(){
   const all=list(),v=$("view");dirty=false;
   $("nav").innerHTML=["Dashboard","Timeline","Garage"].map(t=>`<button data-tab="${t}" ${t===tab?'aria-current="page"':""}>${t}</button>`).join("");
   const name=b=>h([b.brand,b.model].filter(Boolean).join(" "));
-  let o=`<button class="plain" data-do="settings" aria-label="${tr("Einstellungen")}" style="float:right;font-size:24px">⚙︎</button><h1>${settings?tr("Einstellungen"):tab}</h1>`;
-  if(settings){
+  let o=`<button class="plain" data-do="settings" aria-label="${tr("Einstellungen")}" style="float:right;font-size:24px">⚙︎</button><h1>${changes?tr("Änderungen"):settings?tr("Einstellungen"):tab}</h1>`;
+  if(changes){
+    o+=changesView();
+  }else if(settings){
     o+=settingsView();
   }else if(gallery&&cur){
     o+=galleryView();
@@ -228,15 +232,17 @@ const BIKE=["brand","model","year","firstReg","kind","color","ccm","power","plat
 function settingsView(){
   let o=`<p><button class="plain" data-do="closeset">${tr("‹ Zurück")}</button></p><div class="card"><div class="mute">${tr("Sprache")}</div><div class="langs">${Object.entries({de:"Deutsch",en:"English"}).map(([l,n])=>`<button data-lang="${l}" lang="${l}" aria-pressed="${l===lang}">${n}</button>`).join("")}</div></div><div class="card"><div class="mute">${tr("Akzentfarbe")}</div><div class="accents">`+Object.entries(ACCENTS).map(([n,c])=>`<button data-accent="${n}" aria-pressed="${n===(ACCENTS[accent]?accent:"Blau")}"><span style="background:${c}"></span>${tr(n)}</button>`).join("")+`</div></div><div class="card"><div class="mute">${tr("Daten exportieren (JSON)")}</div>`;
   o+=Object.entries(bikes).map(([id,x])=>`<div class="exp"><div>${h(label(x))}<div class="mute">${exportText(id)}</div>${exportDue(id)?DUE():""}</div><button class="plain" data-export="${h(id)}">${tr("Exportieren")}</button></div>`).join("")||`<div>${tr("Noch kein Fahrzeug")}</div>`;
+  const version=`<div class="card exp"><div>${tr("Version {0}",RELEASES[0].v)}<div class="mute">${day(RELEASES[0].date)}</div></div><button class="plain" data-do="changes">${tr("Änderungen")}</button></div>`;
   o+='</div><div class="card">';
-  if(!imp)return o+`<label>${tr("Fahrzeug importieren (JSON)")}<input type="file" id="file" accept=".json,application/json"></label></div>`;
+  if(!imp)return o+`<label>${tr("Fahrzeug importieren (JSON)")}<input type="file" id="file" accept=".json,application/json"></label></div>`+version;
   o+=`<p><b>${h(label(imp.v))}</b><br>${tr("{0} Einträge und {1} Fotos in der Datei",imp.entries.length,imp.photos.length)}</p>`;
   if(imp.match){
     const n=Object.values(entries).filter(e=>(e.vid||"main")===imp.match).length;
     o+=`<p>${tr("Dieses Fahrzeug gibt es schon. „Ersetzen“ überschreibt seine Stammdaten und {0} vorhandene Einträge.",n)}</p><button data-do="impReplace">${tr("Ersetzen")}</button> <button data-do="impCopy">${tr("Als Kopie anlegen")}</button>`;
   }else o+=`<button data-do="impNew">${tr("Importieren")}</button>`;
-  return o+` <button class="plain" data-do="impCancel">${tr("Abbrechen")}</button>`+ERR+'</div>';
+  return o+` <button class="plain" data-do="impCancel">${tr("Abbrechen")}</button>`+ERR+'</div>'+version;
 }
+const changesView=()=>`<p><button class="plain" data-do="closechanges">${tr("‹ Zurück")}</button></p>`+RELEASES.map(x=>`<section class="card"><div class="rel"><h2>${tr("Version {0}",x.v)}</h2><span class="mute">${day(x.date)}</span></div><ul class="chg">${x[lang].map(t=>`<li>${h(t)}</li>`).join("")}</ul></section>`).join("");
 // Letzter Export je Fahrzeug, je Browser gemerkt: Zeitpunkt und Prüfsumme des Inhalts, damit unveränderte Daten keine Erinnerung auslösen.
 const REMIND_DAYS=30;
 const exportsDone=()=>{try{return JSON.parse(localStorage.getItem("exports"))||{}}catch(e){return {}}};
@@ -371,7 +377,7 @@ document.addEventListener("click",async ev=>{
   const b=ev.target.closest("button");if(!b||saving)return;
   const d=b.dataset,val=id=>$(id).value.trim();
   if((d.tab||d.do==="settings")&&dirty&&(edit||gedit)&&!confirm(tr("Ungesicherte Eingaben verwerfen?")))return;
-  if(d.tab){gallery=false;settings=false;imp=null;sub=false;tab=d.tab;edit=gedit=null}
+  if(d.tab){gallery=false;settings=changes=false;imp=null;sub=false;tab=d.tab;edit=gedit=null}
   else if(d.veh){cur=d.veh;tab="Dashboard"}
   else if(d.editveh){from=tab;tab="Garage";cur=gedit=d.editveh}
   else if(d.do==="add")gedit="v"+Date.now();
@@ -379,9 +385,11 @@ document.addEventListener("click",async ev=>{
   else if(d.id){edit=d.id;reading=false}
   else if(d.do==="reading"){tab="Timeline";sub=false;reading=true;edit="e"+Date.now()}
   else if(d.do==="new"){reading=false;edit="e"+Date.now()}
-  else if(d.do==="settings"){gallery=false;settings=true;edit=gedit=imp=null}
+  else if(d.do==="settings"){gallery=changes=false;settings=true;edit=gedit=imp=null}
   else if(d.accent){setAccent(d.accent);render();document.querySelector(`[data-accent="${d.accent}"]`).focus();return}
   else if(d.lang){setLang(d.lang);render();document.querySelector(`[data-lang="${d.lang}"]`).focus();return}
+  else if(d.do==="changes"){changes=true;render();scrollTo(0,0);return}
+  else if(d.do==="closechanges"){changes=false;render();document.querySelector('[data-do="changes"]').focus();return}
   else if(d.do==="closeset"){settings=false;imp=null}
   else if(d.do==="gallery")gallery=true;
   else if(d.do==="closegal")gallery=false;
