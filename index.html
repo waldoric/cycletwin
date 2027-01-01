@@ -239,28 +239,29 @@ function render(){
 const label=b=>[b.brand,b.model].filter(Boolean).join(" ");
 const BIKE=["brand","model","year","firstReg","kind","color","ccm","power","plate","tires","special","story"];
 function settingsView(){
-  let o=`<p><button class="plain" data-do="closeset">${tr("‹ Zurück")}</button></p>${helpLink()}<div class="card"><div class="mute">${tr("Sprache")}</div><div class="langs">${Object.entries({de:"Deutsch",en:"English"}).map(([l,n])=>`<button data-lang="${l}" lang="${l}" aria-pressed="${l===lang}">${n}</button>`).join("")}</div></div><div class="card"><div class="mute">${tr("Akzentfarbe")}</div><div class="accents">`+Object.entries(ACCENTS).map(([n,c])=>`<button data-accent="${n}" aria-pressed="${n===(ACCENTS[accent]?accent:"Blau")}"><span style="background:${c}"></span>${tr(n)}</button>`).join("")+`</div></div><div class="card"><div class="mute">${tr("Daten exportieren (JSON)")}</div>`;
+  let o=`<p><button class="plain" data-do="closeset">${tr("‹ Zurück")}</button></p><div class="card"><div class="mute">${tr("Daten exportieren (JSON)")}</div>`;
   if(Object.keys(bikes).length)o+=`<div class="exp" style="margin:8px 0"><div>${tr("Alle Fahrzeuge")}<div class="mute">${tr("Mit Fotos in einer Datei")}</div></div>${backupButton()}</div>`;
   o+=Object.entries(bikes).map(([id,x])=>`<div class="exp"><div>${h(label(x))}<div class="mute">${exportText(id)}</div>${exportDue(id)?DUE():""}</div><button class="plain" data-export="${h(id)}">${tr("Exportieren")}</button></div>`).join("")||`<div>${tr("Noch kein Fahrzeug")}</div>`;
-  const version=`<div class="card exp"><div>${tr("Version {0}",RELEASES[0].v)}<div class="mute">${day(RELEASES[0].date)}</div></div><button class="plain" data-do="changes">${tr("Änderungen")}</button></div>`;
+  // Reihenfolge nach Häufigkeit der Nutzung: Sicherung, Sprache, Farbe, Hilfe, Version.
+  const rest=`<div class="card"><div class="mute">${tr("Sprache")}</div><div class="langs">${Object.entries({de:"Deutsch",en:"English"}).map(([l,n])=>`<button data-lang="${l}" lang="${l}" aria-pressed="${l===lang}">${n}</button>`).join("")}</div></div><div class="card"><div class="mute">${tr("Akzentfarbe")}</div><div class="accents">`+Object.entries(ACCENTS).map(([n,c])=>`<button data-accent="${n}" aria-pressed="${n===(ACCENTS[accent]?accent:"Blau")}"><span style="background:${c}"></span>${tr(n)}</button>`).join("")+`</div></div>`+helpLink()+`<div class="card exp"><div>${tr("Version {0}",RELEASES[0].v)}<div class="mute">${day(RELEASES[0].date)}</div></div><button class="plain" data-do="changes">${tr("Änderungen")}</button></div>`;
   o+='</div><div class="card">';
-  if(!imp)return o+`<label>${tr("Daten importieren (JSON)")}<input type="file" id="file" accept=".json,application/json"></label></div>`+version;
+  if(!imp)return o+`<label>${tr("Daten importieren (JSON)")}<input type="file" id="file" accept=".json,application/json"></label></div>`+rest;
   if(imp.all){
     const old=imp.all.filter(x=>x.match).length;
     o+=`<p><b>${tr("Sicherung mit {0} Fahrzeug(en)",imp.all.length)}</b></p>`+imp.all.map(x=>`<p>${h(label(x.v))}<br><span class="mute">${tr("{0} Einträge und {1} Fotos in der Datei",x.entries.length,x.photos.length)}<br>${x.match?tr("Schon vorhanden, mit {0} Einträgen",ownEntries(x.match).length):tr("Noch nicht vorhanden")}</span></p>`).join("");
     if(old)o+=`<p>${tr("„Alle wiederherstellen“ überschreibt die schon vorhandenen Fahrzeuge mit dem Stand aus der Datei.")}</p>`;
     o+=`<div style="display:flex;flex-wrap:wrap;gap:8px"><button data-do="impAll">${tr("Alle wiederherstellen")}</button>${old&&old<imp.all.length?` <button data-do="impMissing">${tr("Nur fehlende importieren")}</button>`:""}`;
-    return o+`<button class="plain" data-do="impCancel">${tr("Abbrechen")}</button></div>`+ERR+'</div>'+version;
+    return o+`<button class="plain" data-do="impCancel">${tr("Abbrechen")}</button></div>`+ERR+'</div>'+rest;
   }
   o+=`<p><b>${h(label(imp.v))}</b><br>${tr("{0} Einträge und {1} Fotos in der Datei",imp.entries.length,imp.photos.length)}</p>`;
   if(imp.match){
     const n=ownEntries(imp.match).length;
     o+=`<p>${tr("Dieses Fahrzeug gibt es schon. „Ersetzen“ überschreibt seine Stammdaten und {0} vorhandene Einträge.",n)}</p><button data-do="impReplace">${tr("Ersetzen")}</button> <button data-do="impCopy">${tr("Als Kopie anlegen")}</button>`;
   }else o+=`<button data-do="impNew">${tr("Importieren")}</button>`;
-  return o+` <button class="plain" data-do="impCancel">${tr("Abbrechen")}</button>`+ERR+'</div>'+version;
+  return o+` <button class="plain" data-do="impCancel">${tr("Abbrechen")}</button>`+ERR+'</div>'+rest;
 }
 const changesView=()=>`<p><button class="plain" data-do="closechanges">${tr("‹ Zurück")}</button></p>`+RELEASES.map(x=>`<section class="card"><div class="rel"><h2>${tr("Version {0}",x.v)}</h2><span class="mute">${day(x.date)}</span></div><ul class="chg">${x[lang].map(t=>`<li>${h(t)}</li>`).join("")}</ul></section>`).join("");
-// Einstieg in die Hilfe. Steht oben in den Einstellungen; data-do="help" öffnet sie von jeder Stelle, „Zurück“ führt dorthin zurück.
+// Einstieg in die Hilfe. Steht in den Einstellungen; data-do="help" öffnet sie von jeder Stelle, „Zurück“ führt dorthin zurück.
 const helpLink=()=>`<button class="item exp" data-do="help" style="margin-bottom:12px"><span><b>${tr("Hilfe")}</b><span class="mute" style="display:block">${tr("Daten, Sichern, iPhone und Berechnungen")}</span></span><span class="mute" aria-hidden="true" style="font-size:24px">›</span></button>`;
 const helpBlock=b=>typeof b==="string"?`<p>${h(b)}</p>`:(b.head?`<h3>${h(b.head)}</h3>`:"")+(b.text?`<p>${h(b.text)}</p>`:"")+(b.steps?`<ol>${b.steps.map(t=>`<li>${h(t)}</li>`).join("")}</ol>`:"");
 const helpView=()=>`<p><button class="plain" data-do="closehelp">${tr("‹ Zurück")}</button></p>`+HELP[lang].map(x=>`<section class="card help"><h2>${h(x.title)}</h2>${x.blocks.map(helpBlock).join("")}</section>`).join("");
