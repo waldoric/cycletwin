@@ -39,7 +39,7 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 .langs{display:flex;gap:8px;margin-top:8px}.langs button{flex:1}.langs [aria-pressed=false]{background:var(--bg);color:var(--text)}
 .exp{display:flex;align-items:center;justify-content:space-between;gap:12px}.exp>div{min-width:0;overflow-wrap:anywhere}.exp button{flex:none}
 .rel{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.rel h2{font-size:16px;margin:0}.chg{margin:6px 0 0;padding-left:20px}.chg li+li{margin-top:4px}
-.help h2{font-size:20px;margin:0 0 8px}.help h3{font-size:16px;margin:14px 0 4px}.help p{margin:8px 0 0}.help h3+p{margin:0}.help ol{margin:8px 0 0;padding-left:22px}.help li+li{margin-top:4px}
+.help h2{font-size:20px;margin:0 0 8px}.help h3{font-size:16px;margin:14px 0 4px}.help p{margin:8px 0 0}.help h3+p{margin:0}.help ol{margin:8px 0 0;padding-left:22px}.help li+li{margin-top:4px}.help details+details{border-top:1px solid var(--line);margin-top:10px}.help summary{font-weight:700;padding:10px 0;cursor:pointer}.help summary+p,.help summary+ol{margin-top:0}
 .pie{width:180px;height:180px;border-radius:50%;margin:12px auto;display:grid;place-items:center}.pie>div{width:124px;height:124px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap}
 </style>
 </head>
@@ -262,9 +262,12 @@ function settingsView(){
 }
 const changesView=()=>`<p><button class="plain" data-do="closechanges">${tr("‹ Zurück")}</button></p>`+RELEASES.map(x=>`<section class="card"><div class="rel"><h2>${tr("Version {0}",x.v)}</h2><span class="mute">${day(x.date)}</span></div><ul class="chg">${x[lang].map(t=>`<li>${h(t)}</li>`).join("")}</ul></section>`).join("");
 // Einstieg in die Hilfe. Steht in den Einstellungen; data-do="help" öffnet sie von jeder Stelle, „Zurück“ führt dorthin zurück.
-const helpLink=()=>`<button class="item exp" data-do="help" style="margin-bottom:12px"><span><b>${tr("Hilfe")}</b><span class="mute" style="display:block">${tr("Daten, Sichern, iPhone und Berechnungen")}</span></span><span class="mute" aria-hidden="true" style="font-size:24px">›</span></button>`;
+const helpLink=()=>`<button class="item exp" data-do="help" style="margin-bottom:12px"><span><b>${tr("Hilfe")}</b><span class="mute" style="display:block">${tr("Daten, Sichern, App-Symbol und Berechnungen")}</span></span><span class="mute" aria-hidden="true" style="font-size:24px">›</span></button>`;
 const helpBlock=b=>typeof b==="string"?`<p>${h(b)}</p>`:(b.head?`<h3>${h(b.head)}</h3>`:"")+(b.text?`<p>${h(b.text)}</p>`:"")+(b.steps?`<ol>${b.steps.map(t=>`<li>${h(t)}</li>`).join("")}</ol>`:"");
-const helpView=()=>`<p><button class="plain" data-do="closehelp">${tr("‹ Zurück")}</button></p>`+HELP[lang].map(x=>`<section class="card help"><h2>${h(x.title)}</h2>${x.blocks.map(helpBlock).join("")}</section>`).join("");
+// iPads geben sich als Mac aus, haben aber einen Touchscreen.
+const device=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1?"ios":/Android/.test(navigator.userAgent)?"android":"computer";
+const helpDevices=d=>{const mine=device();return [mine,...Object.keys(d).filter(k=>k!==mine)].map(k=>`<details${k===mine?" open":""}><summary>${h(d[k].name)}</summary>${d[k].blocks.map(helpBlock).join("")}</details>`).join("")};
+const helpView=()=>`<p><button class="plain" data-do="closehelp">${tr("‹ Zurück")}</button></p>`+HELP[lang].map(x=>`<section class="card help"><h2>${h(x.title)}</h2>${x.blocks?x.blocks.map(helpBlock).join(""):helpDevices(x.devices)}</section>`).join("");
 // Hinweis beim ersten Start, solange noch kein Fahrzeug da war und niemand ihn bestätigt hat.
 const welcomeSeen=()=>{try{return localStorage.getItem("welcome")==="1"}catch(e){return false}};
 const welcomeCard=()=>welcome?`<section class="card help"><h2>${tr("Deine Daten bleiben hier")}</h2><p>${tr("CycleTwin speichert alles nur in diesem Browser. Wenn du die Browserdaten löschst, sind deine Einträge weg. Sichere sie deshalb regelmäßig.")}</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button data-do="welcomeok">${tr("Verstanden")}</button><button class="plain" data-do="help">${tr("Mehr in der Hilfe")}</button></div></section>`:"";

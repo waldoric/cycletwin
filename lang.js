@@ -67,7 +67,7 @@ const EN = {
   "Import fehlgeschlagen. Es wurde nichts geändert.": "Import failed. Nothing was changed.",
   "Die Datei ist kein gültiger Export dieser App.": "This file is not a valid export from this app.",
   // Hilfe und Hinweis beim ersten Start. Der Text der Hilfeseite steht in help.js.
-  "Hilfe": "Help", "Daten, Sichern, iPhone und Berechnungen": "Data, backup, iPhone and calculations",
+  "Hilfe": "Help", "Daten, Sichern, App-Symbol und Berechnungen": "Data, backup, app icon and calculations",
   "Deine Daten bleiben hier": "Your data stays here", "Verstanden": "Got it", "Mehr in der Hilfe": "More in the help",
   "CycleTwin speichert alles nur in diesem Browser. Wenn du die Browserdaten löschst, sind deine Einträge weg. Sichere sie deshalb regelmäßig.": "CycleTwin stores everything only in this browser. If you clear your browser data, your entries are gone. So back them up regularly.",
   // Statusmeldungen
