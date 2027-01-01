@@ -46,8 +46,8 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 <main><div id="msg" class="mute" role="status">Lade …</div><div id="view"></div></main>
 <nav id="nav"></nav>
 <script src="storage.js?v=2"></script>
-<script src="lang.js?v=3"></script>
-<script src="releases.js?v=0.20"></script>
+<script src="lang.js?v=4"></script>
+<script src="releases.js?v=0.21"></script>
 <script>
 const TYPES=["Wartung/Inspektion","Reparatur","Verschleißteile","Umbau/Zubehör","HU","Pflege/Einlagerung","Sonstiges","Kilometerstand"];
 const ICONS={"Naked Bike":"M13 30L26 20H40L51 30M40 20L44 10H50M26 20L15 16M28 20C30 11 38 11 40 20","Chopper":"M13 30L26 27H36L51 30L38 5H31M26 27C19 25 15 19 14 9M27 26C30 18 37 18 42 13","Rennmaschine":"M13 30L28 24L51 30L46 19C52 13 44 9 38 14C32 19 22 17 9 9L28 24M41 13L47 6","Klassik":"M13 30L27 23H39L51 30L42 11H47M15 18H30C31 11 41 11 43 17M52 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0","Reiseenduro":"M13 30L26 18H40L51 30M40 18L45 9L50 2M45 9L56 14M26 18H17M4 13H17V23H4Z","Enduro":"M13 30L27 16L42 14L51 30M42 14L40 7H46M7 10L27 16M43 17L59 13M27 16L31 28H40L42 14","Tourer":"M13 30L28 24H40L51 30M40 24L46 13C54 13 58 18 56 22H44M46 13L44 3M18 16H34L40 24M4 8H17V17H4Z","Roller":"M6 28C6 15 18 15 30 18L32 30H42L46 9H52M46 9L51 30M14 14H28","Elektro":"M13 30L28 23H40L51 30M40 23L46 12H52M31 2L23 14H32L27 23","Auto":"M5 30V22L15 20L23 10H41L51 20L60 22V30M21 30H43M32 10V20M15 20H51"};
@@ -62,6 +62,9 @@ const setAccent=a=>{accent=a;try{localStorage.setItem("accent",a)}catch(e){}};
 const adoptAccent=()=>{const first=Object.values(bikes)[0];if(!ACCENTS[accent]&&first)setAccent({Grün:"Grün",Gelb:"Ocker",Schwarz:"Grau"}[first.color]||"Blau")};
 let reading=false,gallery=false,assets=null,settings=false,changes=false,imp=null,dl=null,sub=false,bikes={},cur=null,gedit=null,from="Garage",bike={},entries={},tab="Dashboard",edit=null,filter="",db=null,ready=false,dirty=false;
 const $=id=>document.getElementById(id);
+// Zuletzt gewähltes Fahrzeug, je Browser gemerkt. shown ist das Fahrzeug der letzten Anzeige: Beim Wechsel fällt der Typfilter weg.
+let shown=null,lastBike=null;
+try{lastBike=localStorage.getItem("bike")}catch(e){}
 // Sprache der Oberfläche, je Browser gemerkt. Der deutsche Text ist der Schlüssel für die Übersetzung in lang.js.
 let lang="de",said=["Lade …"];
 try{if(localStorage.getItem("lang")==="en")lang="en"}catch(e){}
@@ -178,6 +181,7 @@ function timelineRow(id,e){
 function render(){
   document.documentElement.lang=lang;
   if(!bikes[cur])cur=Object.keys(bikes)[0]||null;
+  if(cur!==shown){shown=cur;filter="";if(cur)try{localStorage.setItem("bike",cur)}catch(e){}}
   bike=bikes[cur]||{};
   document.documentElement.style.setProperty("--acc",ACCENTS[accent]||ACCENTS.Blau);
   const all=list(),v=$("view");dirty=false;
@@ -198,7 +202,7 @@ function render(){
     const next=nextHu();
     const tile=(t,x,extra="")=>`<div class="card"><div class="mute">${t}</div><div class="big">${x}</div>${extra}</div>`;
     if(!sub){const yr=String(new Date().getFullYear()),ky=yearly()[yr];
-    if(exportDue(cur))o+=`<div class="card exp"><div>${DUE()}<div class="mute">${exportText(cur)}</div></div><button data-export="${h(cur)}">${tr("Exportieren")}</button></div>`;
+    if(exportDue(cur))o+=`<div class="card exp"><div>${DUE()}<div class="mute">${exportText(cur)}</div></div>${backupButton()}</div>`;
     o+=`<button class="item" data-do="gallery" style="margin-bottom:12px">${pics(bike)[0]?`<img src="${photoUrl(pics(bike)[0])}" alt="" style="display:block;width:100%;max-height:220px;object-fit:cover;border-radius:10px">`:icon()}<div>${name(bike)}</div><div class="mute">${tr("Fotos ({0})",pics(bike).length)}</div></button><div class="grid">${tile(tr("Kilometerstand"),km===null?"–":num(km)+" km")}${tile(tr("Nächste HU"),next.text,next.badge?`<div class="badge ${next.state}">${next.badge}</div>`:next.hint?`<div class="mute">${next.hint}</div>`:"")}${tile(tr("Kilometer {0}",yr)+(ky&&ky.part?` (${ky.part})`:""),kmText(ky))}${tile(tr("Kosten {0}",yr),eur(years[yr]))}</div><p><button data-do="reading" style="width:100%">${tr("Stand erfassen")}</button></p><p><button class="plain" data-do="details" style="width:100%">${tr("Details")}</button></p>`;}else{
     const kmRows=Object.entries(yearly()).reverse().map(([y,v])=>[y,v.km,kmText(v),v.part]);
     o+=`<p><button class="plain" data-do="back">${tr("‹ Übersicht")}</button></p><div class="card"><div class="mute">${tr("Kosten pro Jahr")}</div>${all.length?bars(costRows(years)):`<div>${tr("Noch keine Einträge")}</div>`}</div><div class="card"><div class="mute">${tr("Kilometer pro Jahr")}</div>${kmRows.length?bars(kmRows):`<div>${tr("Dafür braucht es zwei Stände mit unterschiedlichem Datum.")}</div>`}<div class="mute">${tr("„ca.“: über den Jahreswechsel nach Tagen verteilt. Ein Stand zum Jahresende macht den Wert genau.")}</div></div><div class="card"><div class="mute">${tr("Kosten je Eintragstyp")}</div>${(()=>{const s=["var(--acc)",...["white 40%","black 40%","white 65%","black 60%","white 20%","black 20%"].map(m=>`color-mix(in srgb,var(--acc),${m})`)];const p=TYPES.map((t,i)=>[t,all.reduce((a,[,e])=>a+(e.type===t?e.cost:0),0),s[i]]).filter(x=>x[1]>0),sum=p.reduce((a,x)=>a+x[1],0);if(!sum)return `<div>${tr("Noch keine Kosten")}</div>`;let at=0;const g=p.map(x=>{const a=at;at+=x[1]/sum*100;return `${x[2]} ${a}% ${at}%`}).join(",");return `<div class="pie" style="background:conic-gradient(${g})"><div><span class="mute">${tr("Gesamt")}</span><b>${eur(sum)}</b></div></div>`+p.map(x=>`<div><span style="display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:${x[2]}"></span>${h(tr(x[0]))}: <b>${eur(x[1])}</b> (${tr("{0} %",Math.round(x[1]/sum*100))})</div>`).join("")})()}</div>`;}
@@ -231,13 +235,21 @@ const label=b=>[b.brand,b.model].filter(Boolean).join(" ");
 const BIKE=["brand","model","year","firstReg","kind","color","ccm","power","plate","tires","special","story"];
 function settingsView(){
   let o=`<p><button class="plain" data-do="closeset">${tr("‹ Zurück")}</button></p><div class="card"><div class="mute">${tr("Sprache")}</div><div class="langs">${Object.entries({de:"Deutsch",en:"English"}).map(([l,n])=>`<button data-lang="${l}" lang="${l}" aria-pressed="${l===lang}">${n}</button>`).join("")}</div></div><div class="card"><div class="mute">${tr("Akzentfarbe")}</div><div class="accents">`+Object.entries(ACCENTS).map(([n,c])=>`<button data-accent="${n}" aria-pressed="${n===(ACCENTS[accent]?accent:"Blau")}"><span style="background:${c}"></span>${tr(n)}</button>`).join("")+`</div></div><div class="card"><div class="mute">${tr("Daten exportieren (JSON)")}</div>`;
+  if(Object.keys(bikes).length)o+=`<div class="exp" style="margin:8px 0"><div>${tr("Alle Fahrzeuge")}<div class="mute">${tr("Mit Fotos in einer Datei")}</div></div>${backupButton()}</div>`;
   o+=Object.entries(bikes).map(([id,x])=>`<div class="exp"><div>${h(label(x))}<div class="mute">${exportText(id)}</div>${exportDue(id)?DUE():""}</div><button class="plain" data-export="${h(id)}">${tr("Exportieren")}</button></div>`).join("")||`<div>${tr("Noch kein Fahrzeug")}</div>`;
   const version=`<div class="card exp"><div>${tr("Version {0}",RELEASES[0].v)}<div class="mute">${day(RELEASES[0].date)}</div></div><button class="plain" data-do="changes">${tr("Änderungen")}</button></div>`;
   o+='</div><div class="card">';
-  if(!imp)return o+`<label>${tr("Fahrzeug importieren (JSON)")}<input type="file" id="file" accept=".json,application/json"></label></div>`+version;
+  if(!imp)return o+`<label>${tr("Daten importieren (JSON)")}<input type="file" id="file" accept=".json,application/json"></label></div>`+version;
+  if(imp.all){
+    const old=imp.all.filter(x=>x.match).length;
+    o+=`<p><b>${tr("Sicherung mit {0} Fahrzeug(en)",imp.all.length)}</b></p>`+imp.all.map(x=>`<p>${h(label(x.v))}<br><span class="mute">${tr("{0} Einträge und {1} Fotos in der Datei",x.entries.length,x.photos.length)}<br>${x.match?tr("Schon vorhanden, mit {0} Einträgen",ownEntries(x.match).length):tr("Noch nicht vorhanden")}</span></p>`).join("");
+    if(old)o+=`<p>${tr("„Alle wiederherstellen“ überschreibt die schon vorhandenen Fahrzeuge mit dem Stand aus der Datei.")}</p>`;
+    o+=`<div style="display:flex;flex-wrap:wrap;gap:8px"><button data-do="impAll">${tr("Alle wiederherstellen")}</button>${old&&old<imp.all.length?` <button data-do="impMissing">${tr("Nur fehlende importieren")}</button>`:""}`;
+    return o+`<button class="plain" data-do="impCancel">${tr("Abbrechen")}</button></div>`+ERR+'</div>'+version;
+  }
   o+=`<p><b>${h(label(imp.v))}</b><br>${tr("{0} Einträge und {1} Fotos in der Datei",imp.entries.length,imp.photos.length)}</p>`;
   if(imp.match){
-    const n=Object.values(entries).filter(e=>(e.vid||"main")===imp.match).length;
+    const n=ownEntries(imp.match).length;
     o+=`<p>${tr("Dieses Fahrzeug gibt es schon. „Ersetzen“ überschreibt seine Stammdaten und {0} vorhandene Einträge.",n)}</p><button data-do="impReplace">${tr("Ersetzen")}</button> <button data-do="impCopy">${tr("Als Kopie anlegen")}</button>`;
   }else o+=`<button data-do="impNew">${tr("Importieren")}</button>`;
   return o+` <button class="plain" data-do="impCancel">${tr("Abbrechen")}</button>`+ERR+'</div>'+version;
@@ -265,20 +277,81 @@ const shrink=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const f=
 const toBlob=u=>{const s=atob(u.split(",")[1]);return new Blob([Uint8Array.from(s,c=>c.charCodeAt(0))],{type:"image/jpeg"})};
 // Ortszeit für Dateinamen, ohne Doppelpunkt (in Dateinamen nicht überall erlaubt) und nach Namen sortierbar: 2027-01-31_18-05
 const stamp=()=>new Date().toLocaleString("sv-SE").slice(0,16).replace(" ","_").replace(":","-");
+const ownEntries=id=>Object.entries(entries).filter(([,e])=>(e.vid||"main")===id);
+const record=id=>({format:"fahrzeug-werkstattbuch",version:2,vehicle:{...bikes[id],id,photos:undefined},entries:ownEntries(id).map(([i,e])=>({...e,id:i}))});
 async function exportBike(id){
   if(!dl){say("Export ist in dieser Ansicht nicht verfügbar.");return}
   const x=bikes[id],photos=[];
   try{for(const [n,p] of pics(x).entries()){say("Sichere Foto {0} von {1} …",n+1,pics(x).length);photos.push(await shrink(photoUrl(p)))}}
   catch(e){say("Ein Foto ließ sich nicht laden, es wurde nichts exportiert.");return}
-  const data={format:"fahrzeug-werkstattbuch",version:2,photos,vehicle:{...x,id,photos:undefined},entries:Object.entries(entries).filter(([,e])=>(e.vid||"main")===id).map(([i,e])=>({...e,id:i}))},sum=checksum(id);
+  const data={...record(id),photos},sum=checksum(id);
   try{await dl.save({filename:(label(x).replace(/[^\p{L}\p{N}]+/gu,"-")||tr("fahrzeug"))+"_"+stamp()+".json",data:JSON.stringify(data,null,2)});say("Exportiert.")}
   catch(e){say("Export nicht durchgeführt.");return}
   noteExport(id,sum);
   // Wer während des Exports ein Formular geöffnet hat, behält seine Eingaben.
   if(!edit&&!gedit)render();
 }
+// „Jetzt sichern“: alle Fahrzeuge samt Fotos in einer Datei. Auf dem Handy öffnet sich das Teilen-Menü, sonst lädt der Browser sie herunter.
+// Größer darf eine Datei nicht sein, sonst ließe sie sich nicht wieder einlesen.
+const MAX_FILE=4e8;
+let prepared=null,backing=false;
+const backupButton=()=>`<button data-do="backup">${tr(prepared?"Datei ablegen":"Jetzt sichern")}</button>`;
+async function prepareBackup(){
+  const ids=Object.keys(bikes),jobs=ids.map(id=>({data:record(id),photos:pics(bikes[id])})),sums=ids.map(id=>[id,checksum(id)]);
+  const total=jobs.reduce((n,j)=>n+j.photos.length,0),parts=[`{"format":"cycletwin-sicherung","version":1,"vehicles":[`];
+  let at=0,lost=0;
+  for(const [n,j] of jobs.entries()){
+    // Die Fotos kommen einzeln als Blob dazu, damit nie alles zugleich als Text im Speicher liegt.
+    parts.push((n?",":"")+JSON.stringify(j.data).slice(0,-1)+',"photos":[');
+    let first=true;
+    for(const p of j.photos){
+      say("Sichere Foto {0} von {1} …",++at,total);
+      // Ein defektes Foto soll nicht die Sicherung aller Fahrzeuge verhindern.
+      try{const u=await shrink(photoUrl(p));parts.push(new Blob([(first?"":",")+JSON.stringify(u)]));first=false}catch(e){lost++}
+    }
+    parts.push("]}");
+  }
+  parts.push("]}");
+  return {file:new File(parts,tr("CycleTwin-Sicherung")+"_"+stamp()+".json",{type:"application/json"}),sums,lost};
+}
+async function backup(){
+  if(backing)return;
+  if(!dl){say("Export ist in dieser Ansicht nicht verfügbar.");return}
+  backing=true;
+  try{
+    const again=!!prepared,x=prepared||await prepareBackup();
+    if(x.file.size>MAX_FILE){say("Die Sicherung wäre zu groß. Bitte exportiere die Fahrzeuge einzeln.");return}
+    let shared=false;
+    if(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[x.file]})){
+      try{await navigator.share({files:[x.file]});shared=true}
+      catch(e){
+        if(e.name==="AbortError"){prepared=null;say("Sicherung abgebrochen.");return}
+        // Das Teilen-Menü öffnet sich nur kurz nach einem Tippen. Haben die Fotos länger gedauert, braucht es ein zweites.
+        if(!again&&e.name==="NotAllowedError"&&!navigator.userActivation?.isActive){prepared=x;say("Die Sicherung ist bereit. Tippe auf „Datei ablegen“.");return}
+      }
+    }
+    if(!shared)await dl.save({filename:x.file.name,data:x.file});
+    prepared=null;
+    x.sums.forEach(([id,sum])=>noteExport(id,sum));
+    if(x.lost)say("Sicherung erstellt, aber {0} Foto(s) ließen sich nicht lesen und fehlen darin.",x.lost);else say("Sicherung erstellt.");
+  }catch(e){prepared=null;say("Sicherung fehlgeschlagen. Es wurde keine Datei erstellt.")}
+  finally{backing=false;if(!edit&&!gedit)render()}
+}
 function parseImport(text){
   const d=JSON.parse(text);
+  if(d.format!=="cycletwin-sicherung")return parseVehicle(d);
+  if(d.version!==1||!Array.isArray(d.vehicles)||!d.vehicles.length)throw 0;
+  const all=d.vehicles.map(parseVehicle),used=new Set(all.map(x=>x.v.id).filter(i=>bikes[i]));
+  // Jedes vorhandene Fahrzeug darf nur einmal Ziel sein, auch bei zwei gleichen Modellen.
+  for(const x of all){
+    if(bikes[x.v.id])continue;
+    x.match=Object.keys(bikes).find(i=>!used.has(i)&&sameBike(bikes[i],x.v));
+    if(x.match)used.add(x.match);
+  }
+  return {all};
+}
+const sameBike=(b,v)=>["brand","model","year"].every(k=>(b[k]||"")===v[k]);
+function parseVehicle(d){
   if(d.format!=="fahrzeug-werkstattbuch"||![1,2].includes(d.version)||!d.vehicle||!Array.isArray(d.entries))throw 0;
   const str=s=>String(s??"").slice(0,5000),v={id:str(d.vehicle.id)};
   BIKE.forEach(k=>v[k]=str(d.vehicle[k]));
@@ -292,38 +365,42 @@ function parseImport(text){
   });
   const old=oldReading(d.vehicle,"",list);
   if(old)list.push({...old,id:"km-"+v.id});
-  const same=b=>b&&["brand","model","year"].every(k=>(b[k]||"")===v[k]);
-  const match=Object.keys(bikes).find(i=>i===v.id)||Object.keys(bikes).find(i=>same(bikes[i]));
+  const match=Object.keys(bikes).find(i=>i===v.id)||Object.keys(bikes).find(i=>sameBike(bikes[i],v));
   const photos=Array.isArray(d.photos)?d.photos:[];
   if(!photos.every(p=>typeof p==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p)))throw 0;
   return {v,entries:list,match,photos};
 }
 async function applyImport(mode){
   if(busy)return;
-  const {v,entries:add,match,photos}=imp,now=Date.now(),ok=s=>/^[\w-]{1,60}$/.test(s),added=[];
-  if(photos.length){
+  // Ein Fahrzeug oder eine ganze Sicherung: Alles wird in einem Schritt geschrieben, ganz oder gar nicht.
+  const jobs=(imp.all||[imp]).filter(x=>mode!=="impMissing"||!x.match).map(x=>({...x,added:[],replace:mode==="impReplace"||mode==="impAll"&&!!x.match}));
+  const now=Date.now(),ok=s=>/^[\w-]{1,60}$/.test(s),total=jobs.reduce((n,j)=>n+j.photos.length,0);
+  const undo=()=>{for(const j of jobs)for(const a of j.added)assets.delete(a).catch(()=>{})};
+  if(total){
     if(!assets){say("Fotos können in dieser Ansicht nicht hochgeladen werden, es wurde nichts importiert.");return}
-    busy=true;
-    try{for(const [n,p] of photos.entries()){say("Lade Foto {0} von {1} …",n+1,photos.length);added.push((await assets.upload(toBlob(p))).id)}}
-    catch(e){for(const a of added)assets.delete(a).catch(()=>{});busy=false;say("Fotos ließen sich nicht hochladen, es wurde nichts importiert.");return}
+    busy=true;let n=0;
+    try{for(const j of jobs)for(const p of j.photos){say("Lade Foto {0} von {1} …",++n,total);j.added.push((await assets.upload(toBlob(p))).id)}}
+    catch(e){undo();busy=false;say("Fotos ließen sich nicht hochladen, es wurde nichts importiert.");return}
     busy=false;
   }
-  const id=mode==="impReplace"?match:mode==="impNew"&&ok(v.id)?v.id:"v"+now;
-  const x={};BIKE.forEach(k=>x[k]=v[k]);
-  const old=mode==="impReplace"?Object.keys(entries).filter(i=>(entries[i].vid||"main")===id):[];
-  const fresh={};
-  add.forEach((e,n)=>{
-    const {id:eid,...rest}=e,free=ok(eid)&&!fresh[eid]&&(!entries[eid]||old.includes(eid));
-    fresh[mode!=="impCopy"&&free?eid:"e"+now+"-"+n]={...rest,vid:id};
+  const newBikes={},fresh={},gone=[],stale=[];
+  jobs.forEach((j,k)=>{
+    const {v,added}=j,id=j.replace?j.match:mode!=="impCopy"&&ok(v.id)&&!bikes[v.id]&&!newBikes[v.id]?v.id:"v"+now+(k?"-"+k:"");
+    const x={};BIKE.forEach(f=>x[f]=v[f]);
+    const old=j.replace?ownEntries(id).map(([i])=>i):[];
+    j.entries.forEach((e,n)=>{
+      const {id:eid,...rest}=e,free=ok(eid)&&!fresh[eid]&&(!entries[eid]||old.includes(eid));
+      fresh[mode!=="impCopy"&&free?eid:"e"+now+"-"+k+"-"+n]={...rest,vid:id};
+    });
+    gone.push(...old);
+    if(j.replace&&added.length)stale.push(...pics(bikes[id]));
+    if(added.length)x.photos=added;else if(j.replace&&bikes[id]?.photos)x.photos=bikes[id].photos;
+    newBikes[id]=x;
   });
-  const gone=old.filter(i=>!fresh[i]);
-  const stale=mode==="impReplace"&&added.length?pics(bikes[id]):[];
-  if(added.length)x.photos=added;else if(mode==="impReplace"&&bikes[id]?.photos)x.photos=bikes[id].photos;
-  if(!await write(()=>db.batch([["bike/"+id,x],...Object.entries(fresh).map(([i,e])=>["entries/"+i,e]),...gone.map(i=>["entries/"+i,null])]),"Import fehlgeschlagen. Es wurde nichts geändert.")){
-    for(const a of added)assets.delete(a).catch(()=>{});
-    return;
-  }
-  bikes[id]=x;cur=id;Object.assign(entries,fresh);gone.forEach(i=>delete entries[i]);imp=null;
+  const drop=gone.filter(i=>!fresh[i]);
+  if(!await write(()=>db.batch([...Object.entries(newBikes).map(([i,x])=>["bike/"+i,x]),...Object.entries(fresh).map(([i,e])=>["entries/"+i,e]),...drop.map(i=>["entries/"+i,null])]),"Import fehlgeschlagen. Es wurde nichts geändert.")){undo();return}
+  Object.assign(bikes,newBikes);if(!imp.all)cur=Object.keys(newBikes)[0];
+  Object.assign(entries,fresh);drop.forEach(i=>delete entries[i]);imp=null;
   for(const a of stale)assets.delete(a).catch(()=>{});
   render();
 }
@@ -331,7 +408,7 @@ document.addEventListener("change",async ev=>{
   if(ev.target.id!=="file"||!ev.target.files[0])return;
   if(!ready){say("Daten werden noch geladen.");return}
   const f=ev.target.files[0];
-  try{if(f.size>6e7)throw 0;imp=parseImport(await f.text());say("")}
+  try{if(f.size>MAX_FILE)throw 0;imp=parseImport(await f.text());say("")}
   catch(e){imp=null;say("Die Datei ist kein gültiger Export dieser App.")}
   render();
 });
@@ -367,7 +444,7 @@ let saving=false;
 async function write(fn,error){
   if(!db)return true;
   saving=true;say("Sichert …");
-  try{await fn();say("Gesichert.");return true}
+  try{await fn();prepared=null;say("Gesichert.");return true}
   catch(e){say($("err")?"":error);if($("err"))fail(tr(error));return false}
   finally{saving=false}
 }
@@ -397,11 +474,12 @@ document.addEventListener("click",async ev=>{
   else if(d.do==="closegal")gallery=false;
   else if(d.do==="details")sub=true;
   else if(d.do==="back")sub=false;
-  else if(d.do==="cancel"){if(bikes[gedit])tab=from;edit=gedit=null}
+  else if(d.do==="cancel"){if(bikes[gedit])tab=from;else if(edit&&reading)tab="Dashboard";edit=gedit=null}
   else if(!ready){say("Daten werden noch geladen.");return}
+  else if(d.do==="backup"){backup();return}
   else if(d.export){exportBike(d.export);return}
   else if(d.do==="impCancel")imp=null;
-  else if(d.do==="impNew"||d.do==="impCopy"||d.do==="impReplace"){applyImport(d.do);return}
+  else if(d.do==="impNew"||d.do==="impCopy"||d.do==="impReplace"||d.do==="impAll"||d.do==="impMissing"){applyImport(d.do);return}
   else if(d.photo){
     if(!d.sure){d.sure=1;b.textContent=tr("Wirklich löschen?");return}
     if(!await removePhoto(d.photo))return;
@@ -427,7 +505,7 @@ document.addEventListener("click",async ev=>{
     if(later.length&&k>Math.min(...later)){fail(tr("Ein späterer Stand hat {0} km. Höher darf der Stand am {1} nicht sein.",num(Math.min(...later)),day(day0)),"km");return}
     const id=edit,e={vid:cur,date:val("date"),type:val("type"),km:k,cost,note:val("note"),title:val("title")};
     if(!await write(()=>db.doc("entries/"+id).set(e),KEPT))return;
-    entries[id]=e;edit=null;
+    entries[id]=e;edit=null;filter="";if(reading)tab="Dashboard";
   }else if(d.do==="saveBike"){
     const missing=["brand","model","kind"].find(i=>val(i)==="");
     if(missing){fail(tr("Bitte Marke, Modell und Fahrzeugtyp ausfüllen."),missing);return}
@@ -449,7 +527,7 @@ render();
   let a=false,b=false;
   const done=()=>{if(a&&b&&!ready){ready=true;say("");moveReadings()}if(!dirty&&!edit)render()};
   const fail=()=>{say("Laden fehlgeschlagen.")};
-  db.collection("bike").onSnapshot(s=>{bikes={};s.docs.forEach(d=>bikes[d.id]={...d.data()});adoptAccent();a=true;done()},fail);
+  db.collection("bike").onSnapshot(s=>{bikes={};s.docs.forEach(d=>bikes[d.id]={...d.data()});if(!cur&&bikes[lastBike])cur=lastBike;adoptAccent();a=true;done()},fail);
   db.collection("entries").onSnapshot(s=>{entries={};s.docs.forEach(d=>entries[d.id]={...d.data()});b=true;done()},fail);
 })();
 </script>

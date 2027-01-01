@@ -1,6 +1,9 @@
 // Veröffentlichungen, neueste zuerst. Der oberste Eintrag ist die Version, die die App anzeigt.
 // Jede Veröffentlichung bekommt oben einen neuen Eintrag in beiden Sprachen. Danach ?v= in index.html auf dieselbe Version setzen.
 const RELEASES = [
+  { v: "0.21", date: "2027-01-01",
+    de: ["„Jetzt sichern“ sichert alle Fahrzeuge samt Fotos in einer Datei. Auf dem Handy legst du sie über das Teilen-Menü ab, zum Beispiel in iCloud Drive oder Dropbox.", "Beim Import stellt die App eine solche Sicherung in einem Schritt wieder her.", "Nach dem Sichern eines Eintrags und beim Fahrzeugwechsel zeigt die Timeline wieder alle Typen.", "„Stand erfassen“ führt danach zurück zum Dashboard.", "Nach dem Neuladen ist das zuletzt gewählte Fahrzeug wieder ausgewählt."],
+    en: ["“Back up now” saves all vehicles with their photos in one file. On a phone you store it through the share menu, for example in iCloud Drive or Dropbox.", "The import restores such a backup in one step.", "After saving an entry or switching vehicles, the timeline shows all types again.", "“Record mileage” takes you back to the dashboard afterwards.", "After reloading, the vehicle you chose last is selected again."] },
   { v: "0.20", date: "2027-01-01",
     de: ["Der Dateiname beim Export enthält jetzt Datum und Uhrzeit."],
     en: ["The export file name now includes the date and time."] },
