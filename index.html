@@ -36,6 +36,7 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 .bars .bar{flex:none;height:18px;border-radius:0 4px 4px 0;background:var(--acc)}.bars .mute{padding-left:8px}
 .accents{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}.accents button{background:none;color:var(--text);font-size:13px;padding:8px 0}
 .accents span{display:block;box-sizing:border-box;width:36px;height:36px;border-radius:50%;margin:0 auto 6px}.accents [aria-pressed=true]{font-weight:700}.accents [aria-pressed=true] span{outline:2px solid var(--text);outline-offset:2px}
+.langs{display:flex;gap:8px;margin-top:8px}.langs button{flex:1}.langs [aria-pressed=false]{background:var(--bg);color:var(--text)}
 .pie{width:180px;height:180px;border-radius:50%;margin:12px auto;display:grid;place-items:center}.pie>div{width:124px;height:124px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:nowrap}
 </style>
 </head>
@@ -43,6 +44,7 @@ nav button[aria-current]{color:var(--acc);font-weight:700}
 <main><div id="msg" class="mute" role="status">Lade …</div><div id="view"></div></main>
 <nav id="nav"></nav>
 <script src="storage.js?v=2"></script>
+<script src="lang.js?v=1"></script>
 <script>
 const TYPES=["Wartung/Inspektion","Reparatur","Verschleißteile","Umbau/Zubehör","HU","Pflege/Einlagerung","Sonstiges","Kilometerstand"];
 const ICONS={"Naked Bike":"M13 30L26 20H40L51 30M40 20L44 10H50M26 20L15 16M28 20C30 11 38 11 40 20","Chopper":"M13 30L26 27H36L51 30L38 5H31M26 27C19 25 15 19 14 9M27 26C30 18 37 18 42 13","Rennmaschine":"M13 30L28 24L51 30L46 19C52 13 44 9 38 14C32 19 22 17 9 9L28 24M41 13L47 6","Klassik":"M13 30L27 23H39L51 30L42 11H47M15 18H30C31 11 41 11 43 17M52 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0","Reiseenduro":"M13 30L26 18H40L51 30M40 18L45 9L50 2M45 9L56 14M26 18H17M4 13H17V23H4Z","Enduro":"M13 30L27 16L42 14L51 30M42 14L40 7H46M7 10L27 16M43 17L59 13M27 16L31 28H40L42 14","Tourer":"M13 30L28 24H40L51 30M40 24L46 13C54 13 58 18 56 22H44M46 13L44 3M18 16H34L40 24M4 8H17V17H4Z","Roller":"M6 28C6 15 18 15 30 18L32 30H42L46 9H52M46 9L51 30M14 14H28","Elektro":"M13 30L28 23H40L51 30M40 23L46 12H52M31 2L23 14H32L27 23","Auto":"M5 30V22L15 20L23 10H41L51 20L60 22V30M21 30H43M32 10V20M15 20H51"};
@@ -57,17 +59,26 @@ const setAccent=a=>{accent=a;try{localStorage.setItem("accent",a)}catch(e){}};
 const adoptAccent=()=>{const first=Object.values(bikes)[0];if(!ACCENTS[accent]&&first)setAccent({Grün:"Grün",Gelb:"Ocker",Schwarz:"Grau"}[first.color]||"Blau")};
 let reading=false,gallery=false,assets=null,settings=false,imp=null,dl=null,sub=false,bikes={},cur=null,gedit=null,from="Garage",bike={},entries={},tab="Dashboard",edit=null,filter="",db=null,ready=false,dirty=false;
 const $=id=>document.getElementById(id);
+// Sprache der Oberfläche, je Browser gemerkt. Der deutsche Text ist der Schlüssel für die Übersetzung in lang.js.
+let lang="de",said=["Lade …"];
+try{if(localStorage.getItem("lang")==="en")lang="en"}catch(e){}
+const tr=(s,...a)=>(lang==="en"&&EN[s]||s).replace(/\{(\d)\}/g,(_,i)=>a[i]);
+const say=(...a)=>{said=a;$("msg").textContent=tr(...a)};
+const setLang=l=>{lang=l;try{localStorage.setItem("lang",l)}catch(e){}say(...said)};
+const locale=()=>lang==="en"?"en-GB":"de-DE";
 const h=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const num=n=>Number(n||0).toLocaleString("de-DE");
-const eur=n=>Number(n||0).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
+const num=n=>Number(n||0).toLocaleString(locale());
+const eur=n=>Number(n||0).toLocaleString(locale(),{style:"currency",currency:"EUR"});
+// Im Englischen sind Punkt und Komma vertauscht. Diese Funktion tauscht sie, in beide Richtungen.
+const swap=s=>lang==="en"?s.replace(/[.,]/g,c=>c===","?".":","):s;
 // Deutsche Schreibweise: Punkt trennt Tausender, Komma die Cent. NaN bei allem, was nicht eindeutig ist.
-const readKm=s=>{s=s.replace(/\s/g,"");return /^(\d{1,3}(\.\d{3})+|\d+)$/.test(s)&&s.replace(/\./g,"").length<9?Number(s.replace(/\./g,"")):NaN};
+const readKm=s=>{s=swap(s).replace(/\s/g,"");return /^(\d{1,3}(\.\d{3})+|\d+)$/.test(s)&&s.replace(/\./g,"").length<9?Number(s.replace(/\./g,"")):NaN};
 const readEur=s=>{
-  s=s.replace(/[\s€]/g,"");if(!s)return 0;
+  s=swap(s).replace(/[\s€]/g,"");if(!s)return 0;
   const n=/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(s)?Number(s.replace(/\./g,"").replace(",",".")):/^\d+\.\d{1,2}$/.test(s)?Number(s):NaN;
   return n<1e9?n:NaN;
 };
-const day=d=>d?d.split("-").reverse().join("."):"–";
+const day=d=>!d?"–":lang==="en"?dayMonth(d)+" "+d.slice(0,4):d.split("-").reverse().join(".");
 const list=()=>Object.entries(entries).filter(([,e])=>(e.vid||"main")===cur).sort((a,b)=>b[1].date.localeCompare(a[1].date)||b[1].km-a[1].km);
 const MONTHS=["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sep.","Okt.","Nov.","Dez."];
 const readings=()=>list().map(([,e])=>({date:e.date,km:e.km}));
@@ -88,7 +99,7 @@ async function moveReadings(){
   }
   // Erst der Eintrag, dann das Fahrzeug: Bricht es dazwischen ab, geht nichts verloren.
   try{for(const [id,x,e] of jobs){if(e)await db.doc("entries/km-"+id).set(e);await db.doc("bike/"+id).set(x)}}
-  catch(e){$("msg").textContent="Sichern fehlgeschlagen."}
+  catch(e){say("Sichern fehlgeschlagen.")}
 }
 // Strecke zwischen zwei Ablesungen wird nach Tagen auf die Jahre verteilt. Ein Jahr endet mit dem Stand vom 31.12.
 function yearly(){
@@ -108,34 +119,33 @@ function yearly(){
     const from=day1(`${y-1}-12-31`),to=day1(`${y}-12-31`),a=Math.max(first.t,from),b=Math.min(last.t,to);
     if(b<=a)continue;
     const part=[];
-    if(first.t>from+1)part.push("ab "+MONTHS[month(first.t)]);
-    if(last.t<to)part.push("bis "+MONTHS[month(last.t)]);
+    if(first.t>from+1)part.push(tr("ab {0}",tr(MONTHS[month(first.t)])));
+    if(last.t<to)part.push(tr("bis {0}",tr(MONTHS[month(last.t)])));
     out[y]={km:Math.round(at(b)-at(a)),ca:estimated(from)||estimated(to),part:part.join(" ")};
   }
   return out;
 }
-const dayMonth=d=>Number(d.slice(8))+". "+MONTHS[Number(d.slice(5,7))-1];
+const dayMonth=d=>Number(d.slice(8))+(lang==="en"?" ":". ")+tr(MONTHS[Number(d.slice(5,7))-1]);
 const today=()=>new Date().toLocaleDateString("sv-SE");
 const lastHu=()=>list().find(([,e])=>e.type==="HU"&&e.date<=today())?.[1];
 // StVZO Anlage VIII Nr. 2.1 und 2.3, private Nutzung: alle 24 Monate, beim Auto die erste HU nach 36 Monaten.
 // Gezählt wird ab dem Monat der letzten HU, fällig ist sie bis zum Ende des Zielmonats.
 function nextHu(){
-  const now=today(),nowYear=Number(now.slice(0,4)),last=lastHu(),none={text:"–",hint:bike.firstReg||bike.year?"Keine HU eingetragen":`<button class="plain" style="padding:0;text-align:left" data-editveh="${h(cur)}">Erstzulassung ergänzen</button>`};
+  const now=today(),nowYear=Number(now.slice(0,4)),last=lastHu(),none={text:"–",hint:bike.firstReg||bike.year?tr("Keine HU eingetragen"):`<button class="plain" style="padding:0;text-align:left" data-editveh="${h(cur)}">${tr("Erstzulassung ergänzen")}</button>`};
   const firstYears=bike.kind==="Auto"?3:2;
   if(!last&&!bike.firstReg){
     // Ohne Erstzulassung lässt sich die erste HU nur nach unten abschätzen: zugelassen wird frühestens im Baujahr.
     const built=Number(bike.year),first=built+firstYears;
-    return built<=nowYear&&first>=nowYear?{text:"ab "+first,hint:"Erste HU, geschätzt"}:none;
+    return built<=nowYear&&first>=nowYear?{text:tr("ab {0}",first),hint:tr("Erste HU, geschätzt")}:none;
   }
   const [y,m]=(last?last.date:bike.firstReg).split("-").map(Number),due=y+(last?2:firstYears),left=(due-nowYear)*12+m-Number(now.slice(5,7));
   // Liegt die erste HU mindestens ein ganzes Intervall zurück, wurde sie wohl gemacht, aber nicht eingetragen.
   if(!last&&left<=-24)return none;
-  const months=(n,many)=>n===1?"1 Monat":n+" "+many;
-  return {text:MONTHS[m-1]+" "+due,hint:last?"":"Erste HU",
+  return {text:tr(MONTHS[m-1])+" "+due,hint:last?"":tr("Erste HU"),
     state:left<0?"late":left<=2?"soon":"",
-    badge:left<0?months(-left,"Monate")+" überfällig":left===0?"Diesen Monat fällig":left<=2?"In "+months(left,"Monaten")+" fällig":""};
+    badge:left===-1?tr("1 Monat überfällig"):left<0?tr("{0} Monate überfällig",-left):left===0?tr("Diesen Monat fällig"):left===1?tr("In 1 Monat fällig"):left===2?tr("In {0} Monaten fällig",left):""};
 }
-const kmText=v=>v?(v.ca?"ca. ":"")+num(v.km)+" km":"–";
+const kmText=v=>v?(v.ca?tr("ca. {0}",num(v.km)):num(v.km))+" km":"–";
 // Liegende Balken, ein Jahr je Zeile: rows = [Jahr, Wert, Beschriftung, Zusatz]. 124px bleiben rechts für die Beschriftung frei.
 function bars(rows){
   const max=Math.max(...rows.map(r=>r[1]));
@@ -147,94 +157,95 @@ function costRows(years){
   if(ys.length)for(let y=Math.max(...ys);y>=Math.min(...ys);y--){const c=years[String(y).padStart(4,"0")]||0;out.push([y,c,eur(c)])}
   return out;
 }
-const field=(id,label,val,type="text",extra="")=>`<label>${label}<input id="${id}" type="${type}" value="${h(val)}" ${extra}></label>`;
+const field=(id,label,val,type="text",extra="")=>`<label>${tr(label)}<input id="${id}" type="${type}" value="${h(val)}" ${extra}></label>`;
 const ERR='<div id="err" role="alert" style="color:#d70015;margin-bottom:8px"></div>';
 const fail=(text,id)=>{$("err").textContent=text;const f=id&&$(id);if(f)f.focus();$("err").scrollIntoView({block:"nearest"})};
-const select=(id,label,opts,val)=>`<label>${label}<select id="${id}">${opts.map(o=>`<option ${o===val?"selected":""}>${o}</option>`).join("")}</select></label>`;
-const area=(id,label,val)=>`<label>${label}<textarea id="${id}" rows="3">${h(val)}</textarea></label>`;
+const select=(id,label,opts,val)=>`<label>${tr(label)}<select id="${id}">${opts.map(o=>`<option value="${o}" ${o===val?"selected":""}>${tr(o)}</option>`).join("")}</select></label>`;
+const area=(id,label,val)=>`<label>${tr(label)}<textarea id="${id}" rows="3">${h(val)}</textarea></label>`;
 function icon(){
   const k=ICONS[bike.kind]?bike.kind:KINDS[0],r=k==="Roller"?6:8;
-  return `<svg viewBox="0 0 64 40" width="100%" style="max-width:150px" role="img" aria-label="${k}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="30" r="${r}"/><circle cx="51" cy="30" r="${r}"/><path d="${ICONS[k]}"/></svg>`;
+  return `<svg viewBox="0 0 64 40" width="100%" style="max-width:150px" role="img" aria-label="${tr(k)}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="30" r="${r}"/><circle cx="51" cy="30" r="${r}"/><path d="${ICONS[k]}"/></svg>`;
 }
 // Das Jahr steht in der Überschrift, die Zeile nennt nur Tag und Monat. Reine Kilometerstände bleiben schmal.
 function timelineRow(id,e){
   const note=e.note?`<span class="note">${h(e.note)}</span>`:"";
-  if(e.type==="Kilometerstand")return `<button class="row" data-id="${h(id)}"><span class="dot"></span><span><span class="mute">${h(dayMonth(e.date))} · Stand ${num(e.km)} km</span>${note}</span></button>`;
-  return `<button class="row" data-id="${h(id)}"><span class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${TYPE_ICONS[e.type]||TYPE_ICONS.Sonstiges}"/></svg></span><span class="body"><span class="top"><b>${h(e.title||e.type)}</b>${e.cost?`<b class="cost">${eur(e.cost)}</b>`:""}</span><span class="mute">${h(dayMonth(e.date))} · ${num(e.km)} km${e.title?" · "+h(e.type):""}</span>${note}</span></button>`;
+  if(e.type==="Kilometerstand")return `<button class="row" data-id="${h(id)}"><span class="dot"></span><span><span class="mute">${h(dayMonth(e.date))} · ${tr("Stand {0} km",num(e.km))}</span>${note}</span></button>`;
+  return `<button class="row" data-id="${h(id)}"><span class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${TYPE_ICONS[e.type]||TYPE_ICONS.Sonstiges}"/></svg></span><span class="body"><span class="top"><b>${h(e.title||tr(e.type))}</b>${e.cost?`<b class="cost">${eur(e.cost)}</b>`:""}</span><span class="mute">${h(dayMonth(e.date))} · ${num(e.km)} km${e.title?" · "+h(tr(e.type)):""}</span>${note}</span></button>`;
 }
 function render(){
+  document.documentElement.lang=lang;
   if(!bikes[cur])cur=Object.keys(bikes)[0]||null;
   bike=bikes[cur]||{};
   document.documentElement.style.setProperty("--acc",ACCENTS[accent]||ACCENTS.Blau);
   const all=list(),v=$("view");dirty=false;
   $("nav").innerHTML=["Dashboard","Timeline","Garage"].map(t=>`<button data-tab="${t}" ${t===tab?'aria-current="page"':""}>${t}</button>`).join("");
   const name=b=>h([b.brand,b.model].filter(Boolean).join(" "));
-  let o=`<button class="plain" data-do="settings" aria-label="Einstellungen" style="float:right;font-size:24px">⚙︎</button><h1>${settings?"Einstellungen":tab}</h1>`;
+  let o=`<button class="plain" data-do="settings" aria-label="${tr("Einstellungen")}" style="float:right;font-size:24px">⚙︎</button><h1>${settings?tr("Einstellungen"):tab}</h1>`;
   if(settings){
     o+=settingsView();
   }else if(gallery&&cur){
     o+=galleryView();
   }else if(tab!=="Garage"&&!cur){
-    o+='<div class="card">Noch kein Fahrzeug angelegt.<p><button data-do="first">Fahrzeug anlegen</button></p></div>';
+    o+=`<div class="card">${tr("Noch kein Fahrzeug angelegt.")}<p><button data-do="first">${tr("Fahrzeug anlegen")}</button></p></div>`;
   }else if(tab==="Dashboard"){
     const km=all.length?Math.max(...all.map(([,e])=>e.km)):null,years={};
     all.forEach(([,e])=>{const y=e.date.slice(0,4);years[y]=(years[y]||0)+e.cost});
     const next=nextHu();
     const tile=(t,x,extra="")=>`<div class="card"><div class="mute">${t}</div><div class="big">${x}</div>${extra}</div>`;
     if(!sub){const yr=String(new Date().getFullYear()),ky=yearly()[yr];
-    o+=`<button class="item" data-do="gallery" style="margin-bottom:12px">${pics(bike)[0]?`<img src="${photoUrl(pics(bike)[0])}" alt="" style="display:block;width:100%;max-height:220px;object-fit:cover;border-radius:10px">`:icon()}<div>${name(bike)}</div><div class="mute">Fotos (${pics(bike).length})</div></button><div class="grid">${tile("Kilometerstand",km===null?"–":num(km)+" km")}${tile("Nächste HU",next.text,next.badge?`<div class="badge ${next.state}">${next.badge}</div>`:next.hint?`<div class="mute">${next.hint}</div>`:"")}${tile("Kilometer "+yr+(ky&&ky.part?` (${ky.part})`:""),kmText(ky))}${tile("Kosten "+yr,eur(years[yr]))}</div><p><button data-do="reading" style="width:100%">Stand erfassen</button></p><p><button class="plain" data-do="details" style="width:100%">Details</button></p>`;}else{
+    o+=`<button class="item" data-do="gallery" style="margin-bottom:12px">${pics(bike)[0]?`<img src="${photoUrl(pics(bike)[0])}" alt="" style="display:block;width:100%;max-height:220px;object-fit:cover;border-radius:10px">`:icon()}<div>${name(bike)}</div><div class="mute">${tr("Fotos ({0})",pics(bike).length)}</div></button><div class="grid">${tile(tr("Kilometerstand"),km===null?"–":num(km)+" km")}${tile(tr("Nächste HU"),next.text,next.badge?`<div class="badge ${next.state}">${next.badge}</div>`:next.hint?`<div class="mute">${next.hint}</div>`:"")}${tile(tr("Kilometer {0}",yr)+(ky&&ky.part?` (${ky.part})`:""),kmText(ky))}${tile(tr("Kosten {0}",yr),eur(years[yr]))}</div><p><button data-do="reading" style="width:100%">${tr("Stand erfassen")}</button></p><p><button class="plain" data-do="details" style="width:100%">${tr("Details")}</button></p>`;}else{
     const kmRows=Object.entries(yearly()).reverse().map(([y,v])=>[y,v.km,kmText(v),v.part]);
-    o+=`<p><button class="plain" data-do="back">‹ Übersicht</button></p><div class="card"><div class="mute">Kosten pro Jahr</div>${all.length?bars(costRows(years)):"<div>Noch keine Einträge</div>"}</div><div class="card"><div class="mute">Kilometer pro Jahr</div>${kmRows.length?bars(kmRows):"<div>Dafür braucht es zwei Stände mit unterschiedlichem Datum.</div>"}<div class="mute">„ca.“: über den Jahreswechsel nach Tagen verteilt. Ein Stand zum Jahresende macht den Wert genau.</div></div><div class="card"><div class="mute">Kosten je Eintragstyp</div>${(()=>{const s=["var(--acc)",...["white 40%","black 40%","white 65%","black 60%","white 20%","black 20%"].map(m=>`color-mix(in srgb,var(--acc),${m})`)];const p=TYPES.map((t,i)=>[t,all.reduce((a,[,e])=>a+(e.type===t?e.cost:0),0),s[i]]).filter(x=>x[1]>0),sum=p.reduce((a,x)=>a+x[1],0);if(!sum)return "<div>Noch keine Kosten</div>";let at=0;const g=p.map(x=>{const a=at;at+=x[1]/sum*100;return `${x[2]} ${a}% ${at}%`}).join(",");return `<div class="pie" style="background:conic-gradient(${g})"><div><span class="mute">Gesamt</span><b>${eur(sum)}</b></div></div>`+p.map(x=>`<div><span style="display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:${x[2]}"></span>${h(x[0])}: <b>${eur(x[1])}</b> (${Math.round(x[1]/sum*100)} %)</div>`).join("")})()}</div>`;}
+    o+=`<p><button class="plain" data-do="back">${tr("‹ Übersicht")}</button></p><div class="card"><div class="mute">${tr("Kosten pro Jahr")}</div>${all.length?bars(costRows(years)):`<div>${tr("Noch keine Einträge")}</div>`}</div><div class="card"><div class="mute">${tr("Kilometer pro Jahr")}</div>${kmRows.length?bars(kmRows):`<div>${tr("Dafür braucht es zwei Stände mit unterschiedlichem Datum.")}</div>`}<div class="mute">${tr("„ca.“: über den Jahreswechsel nach Tagen verteilt. Ein Stand zum Jahresende macht den Wert genau.")}</div></div><div class="card"><div class="mute">${tr("Kosten je Eintragstyp")}</div>${(()=>{const s=["var(--acc)",...["white 40%","black 40%","white 65%","black 60%","white 20%","black 20%"].map(m=>`color-mix(in srgb,var(--acc),${m})`)];const p=TYPES.map((t,i)=>[t,all.reduce((a,[,e])=>a+(e.type===t?e.cost:0),0),s[i]]).filter(x=>x[1]>0),sum=p.reduce((a,x)=>a+x[1],0);if(!sum)return `<div>${tr("Noch keine Kosten")}</div>`;let at=0;const g=p.map(x=>{const a=at;at+=x[1]/sum*100;return `${x[2]} ${a}% ${at}%`}).join(",");return `<div class="pie" style="background:conic-gradient(${g})"><div><span class="mute">${tr("Gesamt")}</span><b>${eur(sum)}</b></div></div>`+p.map(x=>`<div><span style="display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:${x[2]}"></span>${h(tr(x[0]))}: <b>${eur(x[1])}</b> (${tr("{0} %",Math.round(x[1]/sum*100))})</div>`).join("")})()}</div>`;}
   }else if(tab==="Timeline"){
     o+=`<p class="mute">${name(bike)}</p>`;
     if(edit){
       const e=entries[edit]||{date:new Date().toLocaleDateString("sv-SE"),type:reading?"Kilometerstand":""};
       const isR=e.type==="Kilometerstand",hidden=(id,v)=>`<input type="hidden" id="${id}" value="${h(v)}">`;
-      o+=`<div class="card">${isR?hidden("title","")+hidden("type",e.type)+hidden("cost","")+hidden("note",e.note):field("title","Titel",e.title)}${field("date","Datum *",e.date,"date")}${isR?"":`<label>Typ *<select id="type">${entries[edit]?"":'<option value="">Bitte wählen</option>'}${TYPES.filter(t=>t!=="Kilometerstand").map(t=>`<option ${t===e.type?"selected":""}>${t}</option>`).join("")}</select></label>`}${field("km","Kilometerstand *",String(e.km??"").replace(".",","),"text",'inputmode="numeric" autocomplete="off"'+(entries[edit]||!all.length?"":` placeholder="Letzter Stand: ${num(Math.max(...all.map(x=>x[1].km)))} km"`))}${isR?"":field("cost","Kosten in Euro",e.cost?String(Number.isInteger(e.cost)?e.cost:e.cost.toFixed(2)).replace(".",","):"","text",'inputmode="decimal" autocomplete="off"')+area("note","Notiz",e.note)}${ERR}<button data-do="saveEntry">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button>${entries[edit]?' <button class="plain" data-do="del">Löschen</button>':""}</div>`;
+      o+=`<div class="card">${isR?hidden("title","")+hidden("type",e.type)+hidden("cost","")+hidden("note",e.note):field("title","Titel",e.title)}${field("date","Datum *",e.date,"date")}${isR?"":`<label>${tr("Typ *")}<select id="type">${entries[edit]?"":`<option value="">${tr("Bitte wählen")}</option>`}${TYPES.filter(t=>t!=="Kilometerstand").map(t=>`<option value="${t}" ${t===e.type?"selected":""}>${tr(t)}</option>`).join("")}</select></label>`}${field("km","Kilometerstand *",swap(String(e.km??"").replace(".",",")),"text",'inputmode="numeric" autocomplete="off"'+(entries[edit]||!all.length?"":` placeholder="${tr("Letzter Stand: {0} km",num(Math.max(...all.map(x=>x[1].km))))}"`))}${isR?"":field("cost","Kosten in Euro",e.cost?swap(String(Number.isInteger(e.cost)?e.cost:e.cost.toFixed(2)).replace(".",",")):"","text",'inputmode="decimal" autocomplete="off"')+area("note","Notiz",e.note)}${ERR}<button data-do="saveEntry">${tr("Sichern")}</button> <button class="plain" data-do="cancel">${tr("Abbrechen")}</button>${entries[edit]?` <button class="plain" data-do="del">${tr("Löschen")}</button>`:""}</div>`;
     }else{
-      o+=`<p><button data-do="new">Neuer Eintrag</button></p>${select("filter","Typ filtern",["Alle",...TYPES],filter||"Alle")}`;
+      o+=`<p><button data-do="new">${tr("Neuer Eintrag")}</button></p>${select("filter","Typ filtern",["Alle",...TYPES],filter||"Alle")}`;
       let year="";
       o+=all.filter(([,e])=>!filter||e.type===filter).map(([id,e])=>{
         const y=e.date.slice(0,4),head=y===year?"":`<h2 class="year">${h(y)}</h2>`;year=y;
         return head+timelineRow(id,e);
-      }).join("")||'<div class="card">Keine Einträge.</div>';
+      }).join("")||`<div class="card">${tr("Keine Einträge.")}</div>`;
     }
   }else if(!gedit){
     const sel=cur;
-    o+='<div class="grid">'+Object.entries(bikes).map(([id,x])=>{bike=x;return `<div><button class="item" style="margin:0;width:100%" data-veh="${h(id)}">${pics(x)[0]?`<img src="${photoUrl(pics(x)[0])}" alt="" style="display:block;width:100%;max-width:150px;aspect-ratio:64/40;object-fit:cover;border-radius:8px">`:icon()}<div><b>${name(x)}</b>${x.year?` (${h(x.year)})`:""}</div><div class="mute">${h(x.kind)}${id===sel?" · ausgewählt":""}</div></button><button class="plain" data-editveh="${h(id)}">Bearbeiten</button></div>`}).join("")+'</div><p><button data-do="add">Fahrzeug hinzufügen</button></p>';
+    o+='<div class="grid">'+Object.entries(bikes).map(([id,x])=>{bike=x;return `<div><button class="item" style="margin:0;width:100%" data-veh="${h(id)}">${pics(x)[0]?`<img src="${photoUrl(pics(x)[0])}" alt="" style="display:block;width:100%;max-width:150px;aspect-ratio:64/40;object-fit:cover;border-radius:8px">`:icon()}<div><b>${name(x)}</b>${x.year?` (${h(x.year)})`:""}</div><div class="mute">${h(tr(x.kind))}${id===sel?" · "+tr("ausgewählt"):""}</div></button><button class="plain" data-editveh="${h(id)}">${tr("Bearbeiten")}</button></div>`}).join("")+`</div><p><button data-do="add">${tr("Fahrzeug hinzufügen")}</button></p>`;
   }else if(!bikes[gedit]){
-    o+=`<h2 style="margin:0 0 12px">Neues Fahrzeug</h2><div class="card">${field("brand","Marke","")}${field("model","Modell","")}<label>Fahrzeugtyp<select id="kind"><option value="">Bitte wählen</option>${KINDS.map(k=>`<option>${k}</option>`).join("")}</select></label>${ERR}<button data-do="saveBike">Anlegen</button> <button class="plain" data-do="cancel">Abbrechen</button></div>`;
+    o+=`<h2 style="margin:0 0 12px">${tr("Neues Fahrzeug")}</h2><div class="card">${field("brand","Marke","")}${field("model","Modell","")}<label>${tr("Fahrzeugtyp")}<select id="kind"><option value="">${tr("Bitte wählen")}</option>${KINDS.map(k=>`<option value="${k}">${tr(k)}</option>`).join("")}</select></label>${ERR}<button data-do="saveBike">${tr("Anlegen")}</button> <button class="plain" data-do="cancel">${tr("Abbrechen")}</button></div>`;
   }else{
     bike=bikes[gedit];
-    o+=`<div class="card">${icon()}${field("brand","Marke *",bike.brand)}${field("model","Modell *",bike.model)}${field("year","Baujahr",bike.year,"number")}${field("firstReg","Erstzulassung",bike.firstReg,"date")}${select("kind","Fahrzeugtyp",KINDS,bike.kind)}${field("color","Farbe",bike.color)}${field("ccm","Hubraum (cm³)",bike.ccm,"number")}${field("power","Leistung (kW)",bike.power,"number")}${field("plate","Kennzeichen",bike.plate)}${field("tires","Reifengrößen",bike.tires)}${area("special","Besonderheiten",bike.special)}${area("story","Geschichte",bike.story)}${ERR}<button data-do="saveBike">Sichern</button> <button class="plain" data-do="cancel">Abbrechen</button> <button class="plain" style="color:#d70015" data-do="delbike">Fahrzeug löschen</button></div>`;
+    o+=`<div class="card">${icon()}${field("brand","Marke *",bike.brand)}${field("model","Modell *",bike.model)}${field("year","Baujahr",bike.year,"number")}${field("firstReg","Erstzulassung",bike.firstReg,"date")}${select("kind","Fahrzeugtyp",KINDS,bike.kind)}${field("color","Farbe",bike.color)}${field("ccm","Hubraum (cm³)",bike.ccm,"number")}${field("power","Leistung (kW)",bike.power,"number")}${field("plate","Kennzeichen",bike.plate)}${field("tires","Reifengrößen",bike.tires)}${area("special","Besonderheiten",bike.special)}${area("story","Geschichte",bike.story)}${ERR}<button data-do="saveBike">${tr("Sichern")}</button> <button class="plain" data-do="cancel">${tr("Abbrechen")}</button> <button class="plain" style="color:#d70015" data-do="delbike">${tr("Fahrzeug löschen")}</button></div>`;
   }
   v.innerHTML=o;
 }
 const label=b=>[b.brand,b.model].filter(Boolean).join(" ");
 const BIKE=["brand","model","year","firstReg","kind","color","ccm","power","plate","tires","special","story"];
 function settingsView(){
-  let o='<p><button class="plain" data-do="closeset">‹ Zurück</button></p><div class="card"><div class="mute">Akzentfarbe</div><div class="accents">'+Object.entries(ACCENTS).map(([n,c])=>`<button data-accent="${n}" aria-pressed="${n===(ACCENTS[accent]?accent:"Blau")}"><span style="background:${c}"></span>${n}</button>`).join("")+'</div></div><div class="card"><div class="mute">Daten exportieren (JSON)</div>';
-  o+=Object.entries(bikes).map(([id,x])=>`<div>${h(label(x))} <button class="plain" data-export="${h(id)}">Exportieren</button></div>`).join("")||"<div>Noch kein Fahrzeug</div>";
+  let o=`<p><button class="plain" data-do="closeset">${tr("‹ Zurück")}</button></p><div class="card"><div class="mute">${tr("Sprache")}</div><div class="langs">${Object.entries({de:"Deutsch",en:"English"}).map(([l,n])=>`<button data-lang="${l}" lang="${l}" aria-pressed="${l===lang}">${n}</button>`).join("")}</div></div><div class="card"><div class="mute">${tr("Akzentfarbe")}</div><div class="accents">`+Object.entries(ACCENTS).map(([n,c])=>`<button data-accent="${n}" aria-pressed="${n===(ACCENTS[accent]?accent:"Blau")}"><span style="background:${c}"></span>${tr(n)}</button>`).join("")+`</div></div><div class="card"><div class="mute">${tr("Daten exportieren (JSON)")}</div>`;
+  o+=Object.entries(bikes).map(([id,x])=>`<div>${h(label(x))} <button class="plain" data-export="${h(id)}">${tr("Exportieren")}</button></div>`).join("")||`<div>${tr("Noch kein Fahrzeug")}</div>`;
   o+='</div><div class="card">';
-  if(!imp)return o+'<label>Fahrzeug importieren (JSON)<input type="file" id="file" accept=".json,application/json"></label></div>';
-  o+=`<p><b>${h(label(imp.v))}</b><br>${imp.entries.length} Einträge und ${imp.photos.length} Fotos in der Datei</p>`;
+  if(!imp)return o+`<label>${tr("Fahrzeug importieren (JSON)")}<input type="file" id="file" accept=".json,application/json"></label></div>`;
+  o+=`<p><b>${h(label(imp.v))}</b><br>${tr("{0} Einträge und {1} Fotos in der Datei",imp.entries.length,imp.photos.length)}</p>`;
   if(imp.match){
     const n=Object.values(entries).filter(e=>(e.vid||"main")===imp.match).length;
-    o+=`<p>Dieses Fahrzeug gibt es schon. „Ersetzen“ überschreibt seine Stammdaten und ${n} vorhandene Einträge.</p><button data-do="impReplace">Ersetzen</button> <button data-do="impCopy">Als Kopie anlegen</button>`;
-  }else o+='<button data-do="impNew">Importieren</button>';
-  return o+' <button class="plain" data-do="impCancel">Abbrechen</button>'+ERR+'</div>';
+    o+=`<p>${tr("Dieses Fahrzeug gibt es schon. „Ersetzen“ überschreibt seine Stammdaten und {0} vorhandene Einträge.",n)}</p><button data-do="impReplace">${tr("Ersetzen")}</button> <button data-do="impCopy">${tr("Als Kopie anlegen")}</button>`;
+  }else o+=`<button data-do="impNew">${tr("Importieren")}</button>`;
+  return o+` <button class="plain" data-do="impCancel">${tr("Abbrechen")}</button>`+ERR+'</div>';
 }
 let busy=false;
 const shrink=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>{const f=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*f);c.height=Math.round(i.height*f);const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.85))};i.onerror=no;i.src=src});
 const toBlob=u=>{const s=atob(u.split(",")[1]);return new Blob([Uint8Array.from(s,c=>c.charCodeAt(0))],{type:"image/jpeg"})};
 async function exportBike(id){
-  if(!dl){$("msg").textContent="Export ist in dieser Ansicht nicht verfügbar.";return}
+  if(!dl){say("Export ist in dieser Ansicht nicht verfügbar.");return}
   const x=bikes[id],photos=[];
-  try{for(const [n,p] of pics(x).entries()){$("msg").textContent=`Sichere Foto ${n+1} von ${pics(x).length} …`;photos.push(await shrink(photoUrl(p)))}}
-  catch(e){$("msg").textContent="Ein Foto ließ sich nicht laden, es wurde nichts exportiert.";return}
+  try{for(const [n,p] of pics(x).entries()){say("Sichere Foto {0} von {1} …",n+1,pics(x).length);photos.push(await shrink(photoUrl(p)))}}
+  catch(e){say("Ein Foto ließ sich nicht laden, es wurde nichts exportiert.");return}
   const data={format:"fahrzeug-werkstattbuch",version:2,photos,vehicle:{...x,id,photos:undefined},entries:Object.entries(entries).filter(([,e])=>(e.vid||"main")===id).map(([i,e])=>({...e,id:i}))};
-  try{await dl.save({filename:(label(x).replace(/[^\p{L}\p{N}]+/gu,"-")||"fahrzeug")+".json",data:JSON.stringify(data,null,2)});$("msg").textContent="Exportiert."}
-  catch(e){$("msg").textContent="Export nicht durchgeführt."}
+  try{await dl.save({filename:(label(x).replace(/[^\p{L}\p{N}]+/gu,"-")||tr("fahrzeug"))+".json",data:JSON.stringify(data,null,2)});say("Exportiert.")}
+  catch(e){say("Export nicht durchgeführt.")}
 }
 function parseImport(text){
   const d=JSON.parse(text);
@@ -261,10 +272,10 @@ async function applyImport(mode){
   if(busy)return;
   const {v,entries:add,match,photos}=imp,now=Date.now(),ok=s=>/^[\w-]{1,60}$/.test(s),added=[];
   if(photos.length){
-    if(!assets){$("msg").textContent="Fotos können in dieser Ansicht nicht hochgeladen werden, es wurde nichts importiert.";return}
+    if(!assets){say("Fotos können in dieser Ansicht nicht hochgeladen werden, es wurde nichts importiert.");return}
     busy=true;
-    try{for(const [n,p] of photos.entries()){$("msg").textContent=`Lade Foto ${n+1} von ${photos.length} …`;added.push((await assets.upload(toBlob(p))).id)}}
-    catch(e){for(const a of added)assets.delete(a).catch(()=>{});busy=false;$("msg").textContent="Fotos ließen sich nicht hochladen, es wurde nichts importiert.";return}
+    try{for(const [n,p] of photos.entries()){say("Lade Foto {0} von {1} …",n+1,photos.length);added.push((await assets.upload(toBlob(p))).id)}}
+    catch(e){for(const a of added)assets.delete(a).catch(()=>{});busy=false;say("Fotos ließen sich nicht hochladen, es wurde nichts importiert.");return}
     busy=false;
   }
   const id=mode==="impReplace"?match:mode==="impNew"&&ok(v.id)?v.id:"v"+now;
@@ -288,17 +299,17 @@ async function applyImport(mode){
 }
 document.addEventListener("change",async ev=>{
   if(ev.target.id!=="file"||!ev.target.files[0])return;
-  if(!ready){$("msg").textContent="Daten werden noch geladen.";return}
+  if(!ready){say("Daten werden noch geladen.");return}
   const f=ev.target.files[0];
-  try{if(f.size>6e7)throw 0;imp=parseImport(await f.text());$("msg").textContent=""}
-  catch(e){imp=null;$("msg").textContent="Die Datei ist kein gültiger Export dieser App."}
+  try{if(f.size>6e7)throw 0;imp=parseImport(await f.text());say("")}
+  catch(e){imp=null;say("Die Datei ist kein gültiger Export dieser App.")}
   render();
 });
 const pics=b=>(b&&Array.isArray(b.photos)?b.photos:[]).filter(i=>/^[\w-]+$/.test(i));
 function galleryView(){
-  let o=`<p><button class="plain" data-do="closegal">‹ Zurück</button></p><div class="card"><b>${h(label(bike))}</b>${ERR}`;
-  o+=assets?'<label>Fotos hinzufügen<input type="file" id="photos" accept="image/*" multiple></label></div>':'<div class="mute">Hochladen ist in dieser Ansicht nicht verfügbar.</div></div>';
-  return o+(pics(bike).map(i=>`<div class="card"><img src="${photoUrl(i)}" alt="Foto" style="display:block;width:100%;border-radius:8px"><button class="plain" style="color:#d70015" data-photo="${i}">Löschen</button></div>`).join("")||'<div class="card">Noch keine Fotos.</div>');
+  let o=`<p><button class="plain" data-do="closegal">${tr("‹ Zurück")}</button></p><div class="card"><b>${h(label(bike))}</b>${ERR}`;
+  o+=assets?`<label>${tr("Fotos hinzufügen")}<input type="file" id="photos" accept="image/*" multiple></label></div>`:`<div class="mute">${tr("Hochladen ist in dieser Ansicht nicht verfügbar.")}</div></div>`;
+  return o+(pics(bike).map(i=>`<div class="card"><img src="${photoUrl(i)}" alt="${tr("Foto")}" style="display:block;width:100%;border-radius:8px"><button class="plain" style="color:#d70015" data-photo="${i}">${tr("Löschen")}</button></div>`).join("")||`<div class="card">${tr("Noch keine Fotos.")}</div>`);
 }
 async function savePics(id,list){
   const x={...bikes[id],photos:list},ok=await write(()=>db.doc("bike/"+id).set(x),"Sichern fehlgeschlagen. Die Fotos sind unverändert.");
@@ -315,19 +326,19 @@ document.addEventListener("change",async ev=>{
   const id=cur,files=[...ev.target.files];ev.target.disabled=true;
   let failed=0;
   for(const [n,f] of files.entries()){
-    $("msg").textContent=`Lade Foto ${n+1} von ${files.length} …`;
+    say("Lade Foto {0} von {1} …",n+1,files.length);
     try{const r=await assets.upload(f);if(!bikes[id])break;if(!await savePics(id,[...pics(bikes[id]),r.id])){failed++;assets.delete(r.id).catch(()=>{})}}catch(e){failed++}
   }
   render();
-  if(failed){$("msg").textContent="";const t=`${failed} Foto(s) konnten nicht hochgeladen werden.`;if($("err"))fail(t);else $("msg").textContent=t}
+  if(failed){say("");const t="{0} Foto(s) konnten nicht hochgeladen werden.";if($("err"))fail(tr(t,failed));else say(t,failed)}
 });
 // Erst sichern, dann anzeigen: Schlägt es fehl, bleiben Liste und Formular unverändert, und der Fehler steht rot in der Ansicht.
 let saving=false;
 async function write(fn,error){
   if(!db)return true;
-  saving=true;$("msg").textContent="Sichert …";
-  try{await fn();$("msg").textContent="Gesichert.";return true}
-  catch(e){$("msg").textContent=$("err")?"":error;if($("err"))fail(error);return false}
+  saving=true;say("Sichert …");
+  try{await fn();say("Gesichert.");return true}
+  catch(e){say($("err")?"":error);if($("err"))fail(tr(error));return false}
   finally{saving=false}
 }
 const KEPT="Sichern fehlgeschlagen. Deine Eingaben stehen noch hier, bitte versuche es noch einmal.",UNDELETED="Löschen fehlgeschlagen. Es wurde nichts gelöscht.";
@@ -337,7 +348,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("click",async ev=>{
   const b=ev.target.closest("button");if(!b||saving)return;
   const d=b.dataset,val=id=>$(id).value.trim();
-  if((d.tab||d.do==="settings")&&dirty&&(edit||gedit)&&!confirm("Ungesicherte Eingaben verwerfen?"))return;
+  if((d.tab||d.do==="settings")&&dirty&&(edit||gedit)&&!confirm(tr("Ungesicherte Eingaben verwerfen?")))return;
   if(d.tab){gallery=false;settings=false;imp=null;sub=false;tab=d.tab;edit=gedit=null}
   else if(d.veh){cur=d.veh;tab="Dashboard"}
   else if(d.editveh){from=tab;tab="Garage";cur=gedit=d.editveh}
@@ -348,45 +359,46 @@ document.addEventListener("click",async ev=>{
   else if(d.do==="new"){reading=false;edit="e"+Date.now()}
   else if(d.do==="settings"){gallery=false;settings=true;edit=gedit=imp=null}
   else if(d.accent){setAccent(d.accent);render();document.querySelector(`[data-accent="${d.accent}"]`).focus();return}
+  else if(d.lang){setLang(d.lang);render();document.querySelector(`[data-lang="${d.lang}"]`).focus();return}
   else if(d.do==="closeset"){settings=false;imp=null}
   else if(d.do==="gallery")gallery=true;
   else if(d.do==="closegal")gallery=false;
   else if(d.do==="details")sub=true;
   else if(d.do==="back")sub=false;
   else if(d.do==="cancel"){if(bikes[gedit])tab=from;edit=gedit=null}
-  else if(!ready){$("msg").textContent="Daten werden noch geladen.";return}
+  else if(!ready){say("Daten werden noch geladen.");return}
   else if(d.export){exportBike(d.export);return}
   else if(d.do==="impCancel")imp=null;
   else if(d.do==="impNew"||d.do==="impCopy"||d.do==="impReplace"){applyImport(d.do);return}
   else if(d.photo){
-    if(!d.sure){d.sure=1;b.textContent="Wirklich löschen?";return}
+    if(!d.sure){d.sure=1;b.textContent=tr("Wirklich löschen?");return}
     if(!await removePhoto(d.photo))return;
   }else if(d.do==="delbike"){
     const id=gedit,ids=Object.keys(entries).filter(i=>(entries[i].vid||"main")===id);
-    if(!d.sure){d.sure=1;b.textContent="Wirklich löschen? Einträge in der Timeline, die mit gelöscht werden: "+ids.length;return}
+    if(!d.sure){d.sure=1;b.textContent=tr("Wirklich löschen? Einträge in der Timeline, die mit gelöscht werden: {0}",ids.length);return}
     const old=pics(bikes[id]);
     if(!await write(()=>db.batch([["bike/"+id,null],...ids.map(i=>["entries/"+i,null])]),UNDELETED))return;
     ids.forEach(i=>delete entries[i]);delete bikes[id];cur=gedit=null;
     if(assets)for(const a of old)assets.delete(a).catch(()=>{});
   }else if(d.do==="del"){
-    if(!d.sure){d.sure=1;b.textContent="Wirklich löschen?";return}
+    if(!d.sure){d.sure=1;b.textContent=tr("Wirklich löschen?");return}
     const id=edit;if(!await write(()=>db.doc("entries/"+id).delete(),UNDELETED))return;
     delete entries[id];edit=null;
   }else if(d.do==="saveEntry"){
     const missing=["date","type","km"].find(i=>val(i)==="");
-    if(missing){fail("Bitte Datum, Typ und Kilometerstand ausfüllen.",missing);return}
+    if(missing){fail(tr("Bitte Datum, Typ und Kilometerstand ausfüllen."),missing);return}
     const day0=val("date"),k=readKm(val("km")),cost=readEur(val("cost")),others=list().filter(([i])=>i!==edit).map(x=>x[1]),isNew=!entries[edit];
     const low=Math.max(0,...others.filter(x=>x.date<day0||(isNew&&x.date===day0)).map(x=>x.km)),later=others.filter(x=>x.date>day0).map(x=>x.km);
-    if(isNaN(k)){fail("Bitte den Kilometerstand als ganze Zahl eingeben, zum Beispiel 12.500.","km");return}
-    if(isNaN(cost)){fail("Bitte die Kosten als Betrag eingeben, zum Beispiel 1.200,50.","cost");return}
-    if(k<low){fail(`Zum ${day(day0)} sind mindestens ${num(low)} km nötig.`,"km");return}
-    if(later.length&&k>Math.min(...later)){fail(`Ein späterer Stand hat ${num(Math.min(...later))} km. Höher darf der Stand am ${day(day0)} nicht sein.`,"km");return}
+    if(isNaN(k)){fail(tr("Bitte den Kilometerstand als ganze Zahl eingeben, zum Beispiel 12.500."),"km");return}
+    if(isNaN(cost)){fail(tr("Bitte die Kosten als Betrag eingeben, zum Beispiel 1.200,50."),"cost");return}
+    if(k<low){fail(tr("Zum {0} sind mindestens {1} km nötig.",day(day0),num(low)),"km");return}
+    if(later.length&&k>Math.min(...later)){fail(tr("Ein späterer Stand hat {0} km. Höher darf der Stand am {1} nicht sein.",num(Math.min(...later)),day(day0)),"km");return}
     const id=edit,e={vid:cur,date:val("date"),type:val("type"),km:k,cost,note:val("note"),title:val("title")};
     if(!await write(()=>db.doc("entries/"+id).set(e),KEPT))return;
     entries[id]=e;edit=null;
   }else if(d.do==="saveBike"){
     const missing=["brand","model","kind"].find(i=>val(i)==="");
-    if(missing){fail("Bitte Marke, Modell und Fahrzeugtyp ausfüllen.",missing);return}
+    if(missing){fail(tr("Bitte Marke, Modell und Fahrzeugtyp ausfüllen."),missing);return}
     const id=gedit,x={...bikes[id]};
     BIKE.forEach(k=>{if($(k))x[k]=val(k)});
     if(!await write(()=>db.doc("bike/"+id).set(x),KEPT))return;
@@ -394,16 +406,17 @@ document.addEventListener("click",async ev=>{
   }else return;
   render();
 });
+say(...said);
 render();
 (async()=>{
-  const off=()=>{db=null;ready=true;$("msg").textContent="Vorschau: Eingaben werden nicht gesichert."};
+  const off=()=>{db=null;ready=true;say("Vorschau: Eingaben werden nicht gesichert.")};
   try{db=window.claude?await window.claude.use("db"):null}catch(e){db=null}
   if(window.claude)window.claude.use("downloads").then(x=>dl=x,()=>{});
   if(window.claude)window.claude.use("assets").then(x=>{assets=x;if(gallery)render()},()=>{});
   if(!db)return off();
   let a=false,b=false;
-  const done=()=>{if(a&&b&&!ready){ready=true;$("msg").textContent="";moveReadings()}if(!dirty&&!edit)render()};
-  const fail=()=>{$("msg").textContent="Laden fehlgeschlagen."};
+  const done=()=>{if(a&&b&&!ready){ready=true;say("");moveReadings()}if(!dirty&&!edit)render()};
+  const fail=()=>{say("Laden fehlgeschlagen.")};
   db.collection("bike").onSnapshot(s=>{bikes={};s.docs.forEach(d=>bikes[d.id]={...d.data()});adoptAccent();a=true;done()},fail);
   db.collection("entries").onSnapshot(s=>{entries={};s.docs.forEach(d=>entries[d.id]={...d.data()});b=true;done()},fail);
 })();
