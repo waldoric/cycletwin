@@ -1,6 +1,9 @@
 // Veröffentlichungen, neueste zuerst. Der oberste Eintrag ist die Version, die die App anzeigt.
 // Jede Veröffentlichung bekommt oben einen neuen Eintrag in beiden Sprachen. Danach ?v= in index.html auf dieselbe Version setzen.
 const RELEASES = [
+  { v: "0.23", date: "2027-01-02",
+    de: ["CycleTwin hat ein eigenes App-Symbol: zwei verschlungene Räder.", "Liegt die App schon auf deinem iPhone-Home-Bildschirm, füge sie für das neue Symbol noch einmal hinzu. Tippe vorher in der bisherigen App auf „Jetzt sichern“ und importiere die Sicherung in der neuen. Lösche das alte Symbol erst, wenn dort alles da ist."],
+    en: ["CycleTwin has its own app icon: two interlocking wheels.", "If the app is already on your iPhone Home Screen, add it again to get the new icon. Tap “Back up now” in the existing app first and import the backup in the new one. Only delete the old icon once everything is there."] },
   { v: "0.22", date: "2027-01-01",
     de: ["Neue Seite „Hilfe“ in den Einstellungen: Daten, Sichern und Wiederherstellen, App-Symbol für iPhone, Android und Computer, Berechnungen.", "Beim ersten Start weist die App darauf hin, dass deine Daten nur in diesem Browser liegen.", "Die Einstellungen sind neu sortiert, die Sicherung steht jetzt oben."],
     en: ["New “Help” page in the settings: data, backup and restore, app icon for iPhone, Android and computer, calculations.", "On first start, the app points out that your data is stored only in this browser.", "The settings have a new order, with the backup at the top."] },
