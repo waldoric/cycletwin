@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22324d"/><stop offset="1" stop-color="#0d1626"/></linearGradient>
+<clipPath id="top"><rect width="1024" height="512"/></clipPath><clipPath id="bot"><rect y="512" width="1024" height="512"/></clipPath>
+<mask id="mb" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><circle cx="360" cy="512" r="200" fill="none" stroke="#000" stroke-width="116" clip-path="url(#top)"/></mask>
+<mask id="mw" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><circle cx="664" cy="512" r="200" fill="none" stroke="#000" stroke-width="116" clip-path="url(#bot)"/></mask></defs>
+<rect width="1024" height="1024" fill="url(#gb)"/>
+<g fill="none" stroke-width="76"><g mask="url(#mb)"><circle cx="664" cy="512" r="200" stroke="#2b93ff"/></g><g mask="url(#mw)"><circle cx="360" cy="512" r="200" stroke="#fff"/></g></g>
+<circle cx="360" cy="512" r="40" fill="#fff"/><circle cx="664" cy="512" r="40" fill="#2b93ff"/></svg>
